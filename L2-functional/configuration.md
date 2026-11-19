@@ -19,4 +19,5 @@ refines: OHEMS-GEN-C-003
 | CFG-F-005 | The configuration can be saved: only values differing from defaults are written; any existing file is first renamed with a timestamp suffix. | OBSERVED | T-CONFIG-1 |
 | CFG-F-006 | Initialisation errors do not stop the application: they become warnings shown in the web UI, and the web server still starts. | DOCUMENTED | T-MISSING-1, T-FAKEHA-1 |
 | CFG-F-007 | The user can edit the configuration in the web UI: an advanced YAML editor validated against a JSON schema, and a step-by-step assistant (solar panels, battery, supplier contract, devices) that generates the YAML. | DOCUMENTED / OBSERVED (assistant not analysed in depth — ASSUMPTION for details) | none |
+| CFG-F-009 | *(proposed, `status: PENDING`)* Dry-run (INT-F-006) is activated by the configuration key `server.dryRun` (default false) or by a command-line flag, which wins over the key. When active, the start notification says so, and a warning is shown on the dashboard. | change request | T-DRY-3 (planned) |
 | CFG-F-008 | Configuration keys have tooltips and translations in English and French. | OBSERVED | none |

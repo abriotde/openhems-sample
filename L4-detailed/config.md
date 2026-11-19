@@ -23,6 +23,7 @@ Defaults file `data/openhems_default.yaml` (authoritative list of keys; abridged
 | `server.htmlRoot`, `inDocker`, `port` | "/", False, 8000 | Web (`htmlRoot` currently unused) |
 | `server.logformat/logfile/loglevel/loopDelay` | see CLI-D-001; ""; info; 30 | |
 | `server.network` | homeassistant | `homeassistant` \| `fake` |
+| `server.dryRun` | False | *(proposed, PENDING, INT-F-006)* observe only: never switch a device |
 | `server.strategies` | [] | list of `{class, id, …params}` |
 | `server.socketpath` | `/tmp/openhems.sock` | IPC |
 | `server.db.type/path/loopDelay` | sqlite, "", 120 | persistence (inactive; code reads `loop_delay`, F-003) |

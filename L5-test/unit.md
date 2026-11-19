@@ -49,6 +49,22 @@ def test_notify_manager():
     assert len(output_lines) == 3   # first, "occured 7 more times", "occured 56 more times"
 ```
 
+## Test infrastructure: fake Home-Assistant (`tests/utils/fake_ha.py`)
+
+Language-independent contract (the server implements the HA calls of L4 OHEMS-HA-D-001; a re-implementation in another language must provide the same):
+
+```python
+ha = FakeHA(token)                      # stateful HTTP server on 127.0.0.1:<free port>, url = ".../api"
+ha.add_switch("car", watts=1800)        # switch.car + sensor.car_power (watts if on else 0)
+ha.base_load, ha.solar                  # sensor.grid_power = base + Σ devices on − solar ; sensor.solar_power
+ha.set_state(entity, value) / ha.unavailable(entity) / ha.restore(entity)
+ha.fail_next(path_part, status, count, delay)   # fault injection
+ha.load_states("states.json")           # replay a recorded GET /api/states (scrub secrets)
+ha.calls("switch/turn_on")              # bodies received ; ha.requests = every request ; ha.state(entity)
+ha_config(path, ha, strategies=, nodes=)  # writes an OpenHEMS YAML pointing at the fake (generic contract, no Internet)
+```
+Rules: bearer token must match else 401; `GET /api/states[/<id>]`, `/api/components`; `POST /api/services/switch/turn_on|turn_off` answers the changed state list or `[]` when nothing changed; `POST /api/services/notify/*` answers `[]`; anything else 404. Tests then drive the core with a fake clock (`server.loop(now)`). Record a real dump with `curl -H "Authorization: Bearer <token>" http://<ha>:8123/api/states` (remove personal data and tokens before committing).
+
 ## Coverage map (spec element → tests)
 
 | Element | Tests | Coverage |
@@ -62,12 +78,14 @@ def test_notify_manager():
 | STR-F-004, STR-F-005 | T-NOSELL-1, T-ANNEAL-1 | initial state only |
 | STR-F-006, STR-F-007 | T-EMHASS-1, T-FEEDBACK-1 | both fail in the current tree |
 | WEB-F-001 | T-DASH-1, T-STREAMLIT-1 | smoke only |
+| INT-F-001, INT-F-002, SAF-F-002 (via HA), HA-D-001 errors | T-FAKEHA-2…10 | good (no Internet/real HA needed) |
+| IPC-D protocol | T-IPC-1…4 | good; T-IPC-4 expected failure (F-014) |
 
-**Not covered by any test**: SCH-F-004 (condition), SCH-F-006/007/008, SAF-F-003 (re-activation), SAF-F-004, SAF-F-005 (constraints — F-012 would be caught), STR-F-003 (switchoff), STR-D-001 common helpers, nosell decisions (F-008), CFG-F-002/003/007/008, INT-F-002 (notifications to HA), INT-F-003 grammar (only partly via fixtures), INT-F-004 (generic, heures creuses, tarif bleu — F-029), IPC protocol and its error paths (F-014), WEB-F-002..006, VPN drivers, CLI, logging, persistence, FeedbackSwitch modeliser.
+**Not covered by any test**: SCH-F-004 (condition), SCH-F-006/007/008, SAF-F-003 (re-activation), SAF-F-004, SAF-F-005 (constraints — F-012 would be caught), STR-F-003 (switchoff), STR-D-001 common helpers, nosell decisions (F-008), CFG-F-002/003/007/008, INT-F-003 grammar (only partly via fixtures), INT-F-004 (heures creuses, tarif bleu — F-029; generic is used by the fake-HA fixture), WEB-F-002..006, VPN drivers, CLI, logging, persistence, FeedbackSwitch modeliser.
 
 ## Last run (2026-11-19, `.venv/bin/python -m pytest tests -q`, Python 3.13)
 
-`2 failed, 16 passed in ~41 s`.
+Before the fake-HA tests: `2 failed, 16 passed in ~41 s`. After adding `test_fake_ha.py` and `test_ipc.py`: **`2 failed, 26 passed, 3 xfailed in ~77 s`** (the 3 expected failures document F-014, F-016, F-058; the 2 failures are unchanged).
 
 | Failed test | Cause (finding) |
 |---|---|

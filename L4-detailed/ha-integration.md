@@ -25,6 +25,22 @@ Entity cache: `initNetwork` loads all states (entity ids available for feeders).
 
 Cast rules (`toType`): int ← int | str (`int(float(s))`, `"unavailable"`→UNAVAILABLE) | float; bool ← int (>0) | str (`on|true|1|vrai`, case-insens.) | bool; float ← number | str matching `^[0-9]+(.[0-9]*)??$` (negative numbers rejected, F-050); list ← list | JSON string starting `[` (fallback: bare words); datetime ← datetime | `H:M`/`HhM` (next occurrence); `None`/`"None"` → None; unknown type → `CastException(".toType(<t>,<v>) : Unknwon type")`.
 
+## HA-D-DRY Dry-run decorator — PROPOSED (`status: PENDING`, refines INT-F-006, ARC-C-015; not implemented)
+
+```
+DryRunUpdater(inner: HomeStateUpdater):
+  virtual : dict entityId → bool                      # commanded states, empty at start
+  switchOn(on, node):                                 # the only intercepted command
+      entity := node's isOn entity id
+      if virtual.get(entity, inner state) != on:      # log once per change
+          info "DRY-RUN: would switch <on|off> '<node.id>' (<entity>)"
+      virtual[entity] := on ; return on               # "success": the node believes it
+  getEntityValue(entity): virtual[entity] ("on"/"off" cast like HA) if entity in virtual else inner value
+  everything else (updateNetwork, notify, listComponents, getFeeder, registerEntity): delegated unchanged
+```
+Consequences (all `ASSUMPTION`, to confirm — see open questions): (1) a device the user changes by hand in HA is not seen after OpenHEMS has "commanded" it; (2) remaining durations decrement as if the device were on; (3) `currentPower` stays the real sensor value, so margin power uses the real consumption plus the max power of virtually-on devices (`maxPower − currentPower`, NET-D-005); (4) the constraints/overload actions are only logged.
+Start-up text (proposed): notification `Start OpenHEMS in dry-run mode: no device will be switched.` instead of `Start OpenHEMS.`; log line `OpenHEMS is running in DRY-RUN mode: no command will be sent to devices.`; the same sentence is appended to the application warnings so the dashboard shows it (CFG-F-009). With `server.network: fake` the flag has no effect (nothing real to protect) and is only logged.
+
 ## Fake network — OBSERVED
 
 Used when `server.network: fake` (tests, demo). Start time `server.start_time` (default `2024-01-01 00:00:00`); each update adds the cycle duration. Value grammar (case-insensitive strings): `RANDOM(min, max, step)` (bounded Gaussian walk), `SUM(<filter>)` (sum of current power of `inout|out|…` nodes), `SOLAR(<x>)` (pvlib clear-sky production simulation; argument is mis-used as panel count, F-051), a list → value rotating with the cycle id, anything else constant. Switch `isOn` → in-memory state; node power is 0 while off. Energy balance each cycle: consumption of on devices − solar production, absorbed by batteries then the grid; grid over `maxPower` → `DangerousStateException("Reach PublicPowerGrid max power : <p> > <max>")`; residual → `Run out of energy of <kWh> kWh (<ws> ws)`. It prints trace lines to stdout and `FakeNetwork.notify(<msg>)` for notifications.

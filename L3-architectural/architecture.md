@@ -45,6 +45,7 @@ External entities: Home-Assistant (REST, bidirectional), Tempo API (read-only), 
 | ARC-C-011 | IPC | Unix-socket JSON request/response between core (server) and web (client). | WEB-F-007 |
 | ARC-C-012 | Web application | Streamlit pages (Dashboard, Timeline, Configuration, VPN, About), custom device component, session bootstrap, VPN drivers. Detailed in [web.md](web.md). | WEB-F-001..010 |
 | ARC-C-013 | Persistence | DB server (called by core loop), Recorder, SQLite repository, models, migrations. **Inactive.** | INT-F-005 |
+| ARC-C-015 | *(proposed, `status: PENDING`)* Dry-run decorator | Wraps the home-state updater (adapter pattern ARC-P-002) so that every device-changing command is intercepted, logged and remembered as a *virtual* switch state instead of being sent; all reads and notifications pass through. Chosen by the Application (ARC-C-001) from configuration. Rest of the system (strategies, nodes, network) is unchanged and unaware. | INT-F-006, CFG-F-009 |
 | ARC-C-014 | VPN helper | Optional privileged helper (request/response files) for Docker. | WEB-F-004 |
 
 ## Structure (UML)

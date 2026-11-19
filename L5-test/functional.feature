@@ -58,6 +58,130 @@ Feature: Offpeak strategy on a fake network
     Then the warnings contain "Max retries exceeded with url: /api/states" and " timed out"
     And the web server object is still created
 
+Feature: OpenHEMS against a fake Home-Assistant
+  Infrastructure: tests/utils/fake_ha.py (see unit.md "Test infrastructure"). Fixture: grid sensor.grid_power (base load 300 W),
+  switch.car + sensor.car_power (1800 W when on), strategy offpeak, generic contract off-peak 22h-6h, no Internet needed.
+  Tests: tests/test_fake_ha.py.
+
+  # verifies: INT-F-001, STR-F-002, SCH-F-001, SCH-F-003 — test_offpeak_switches_on_through_ha — passes
+  @T-FAKEHA-2
+  Scenario: Off-peak start is a Home-Assistant service call
+    Given the clock is 2025-04-10 23:00:00 and the car is scheduled for 3600 s
+    When the core loops
+    Then HA received POST /api/services/switch/turn_on {"entity_id": "switch.car"} and switch.car is "on"
+    When the core loops again
+    Then the car draws 1800 W and its remaining duration is below 3600 s
+
+  # verifies: STR-F-002 — test_peak_does_not_switch_on — passes
+  @T-FAKEHA-3
+  Scenario: Peak hours send nothing
+    Given the clock is 2025-04-10 12:00:00 and the car is scheduled for 3600 s without timeout
+    When the core loops
+    Then HA received no turn_on call and switch.car is "off"
+
+  # verifies: SAF-F-002 — test_overload_switches_off_through_ha — passes
+  @T-FAKEHA-4
+  Scenario: Overload switches the running device off through HA
+    Given switch.car is on and the house base load rises to 5000 W (grid 6800 W, max 6000 W, margin 1000 W)
+    When the core loops
+    Then HA received switch/turn_off for switch.car and the node is deactivated
+
+  # verifies: SAF-F-006, HA-D-001 (unavailable) — test_unavailable_sensor_raises_updater_exception — passes
+  @T-FAKEHA-5
+  Scenario: A sensor reporting "unavailable"
+    Given sensor.grid_power reports "unavailable"
+    When the core loops
+    Then HomeStateUpdaterException is raised (run() logs it and notifies the user)
+
+  # verifies: INT-F-002 — test_start_notification_reaches_ha — passes
+  @T-FAKEHA-6
+  Scenario: Start notification
+    When the application is created
+    Then HA received notify/persistent_notification with message "Start OpenHEMS." and one notify/send_message per notification
+
+  # verifies: CFG-F-006, HA-D-001 (401) — test_wrong_token_is_a_warning — passes
+  @T-FAKEHA-7
+  Scenario: Wrong token
+    Given HA rejects the token
+    When the application is created
+    Then the warnings contain "Fail get states of Home-Assistant"
+
+  # verifies: QUA-F-004 — test_token_not_in_logs — EXPECTED FAILURE (F-016)
+  @T-FAKEHA-8
+  Scenario: Secrets are not logged
+    Given HA rejects the token
+    When the application is created
+    Then no ERROR log or notification contains the token
+
+  # verifies: SAF-F-006, HA-D-001 (service error) — test_failed_service_call_does_not_raise — EXPECTED FAILURE (F-058)
+  @T-FAKEHA-9
+  Scenario: A failing switch command leaves the device off without exception
+    Given HA answers HTTP 500 to switch.turn_on and the car is scheduled during off-peak
+    When the core loops
+    Then no exception is raised and switch.car is "off"
+
+  # verifies: WEB-F-007 — test_list_components — passes
+  @T-FAKEHA-10
+  Scenario: Component list
+    Then network.listComponents() equals HA GET /api/components
+
+Feature: Dry-run mode  (PLANNED — spec change PENDING human approval; no test or code exists yet)
+  Uses the fake HA fixture of T-FAKEHA-2.
+
+  # verifies: INT-F-006, HA-D-DRY
+  @T-DRY-1
+  Scenario: Decisions are taken but not executed
+    Given dry-run is active, the clock is 2025-04-10 23:00:00 and the car is scheduled for 3600 s
+    When the core loops twice
+    Then HA received no POST on /api/services/switch/*
+    And switch.car is still "off" in HA
+    And the log contains exactly one line "DRY-RUN: would switch on 'car' (switch.car)"
+    And the car's remaining duration decreases on the second loop (virtual state, ASSUMPTION)
+
+  # verifies: INT-F-006, SAF-F-002
+  @T-DRY-2
+  Scenario: Overload handling is only logged
+    Given dry-run is active, the car is virtually on and the base load rises to 5000 W
+    When the core loops
+    Then no switch/turn_off is sent and the log contains "DRY-RUN: would switch off 'car' (switch.car)"
+
+  # verifies: CFG-F-009
+  @T-DRY-3
+  Scenario Outline: Activation
+    Given server.dryRun is <key> and the command line flag is <flag>
+    Then dry-run is <active>
+    Examples:
+      | key   | flag    | active |
+      | false | absent  | no     |
+      | true  | absent  | yes    |
+      | false | present | yes    |
+    # and the start notification reads "Start OpenHEMS in dry-run mode: no device will be switched."
+
+  # verifies: INT-F-006 (reads and notifications unchanged)
+  @T-DRY-4
+  Scenario: Reads and notifications still work in dry-run
+    Given dry-run is active
+    Then HA still receives GET /api/states every loop and notifications are still sent
+
+Feature: Core/web IPC (tests/test_ipc.py)
+
+  # verifies IPC-D — T-IPC-1 test_get_schedule, T-IPC-2 test_update_schedule, T-IPC-3 test_unknown_action_closes_without_answer — pass
+  @T-IPC-1 @T-IPC-2 @T-IPC-3
+  Scenario Outline: IPC requests
+    When a client sends <request>
+    Then the answer is <answer>
+    Examples:
+      | request                                                             | answer                                                              |
+      | {"action":"get_schedule"}                                           | {"a": {"name":"A","duration":0,"timeout":"0","timeout_dt":null}}   |
+      | {"action":"update_schedule","id":"a","duration":600,"timeout":"2030-01-02T03:04:59"} | {"status":"ok"}, duration 600, timeout 2030-01-02 03:04 |
+      | {"action":"nope"}                                                   | connection closed, no data                                          |
+
+  # verifies: SAF-F-006 / WEB-F-009 — test_unknown_id_does_not_kill_server — EXPECTED FAILURE (F-014)
+  @T-IPC-4
+  Scenario: An unknown schedule id does not stop the server
+    When a client sends {"action":"update_schedule","id":"zzz"}
+    Then a following get_schedule request is still answered
+
 Feature: Other strategies (initial state only)
 
   # verifies: STR-F-004 (init only)  — test_solarnosell_strategy.py::test_run_server and ::test_without_publicpowergrid

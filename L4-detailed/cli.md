@@ -26,6 +26,8 @@ options:
                         Log file path.
 ```
 
+**Proposed addition (PENDING, CFG-F-009; wording to be captured from the real program once implemented, C-014):** option `-n, --dry-run` — "Observe only: take decisions but never send a command that changes a device (overrides server.dryRun)." At start-up, after loading the configuration: `dryRun := arg or server.dryRun`; if true and the network is `homeassistant`, the updater is wrapped by the dry-run decorator (HA-D-DRY).
+
 There is no `--version`: `main.py --version` ends with `main.py: error: unrecognized arguments: --version`.
 Defaults: `-c` = `<repo>/config/openhems.yaml` (two levels above the package); `-p` 0 (= use `server.port`, default 8000); `-l` '' (= `server.logfile`). Importing the program prints Streamlit "No runtime found" warnings (cosmetic).
 

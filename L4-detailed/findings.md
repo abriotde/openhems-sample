@@ -54,6 +54,9 @@ Anomalies, doc-vs-code contradictions and probable bugs found while reverse-engi
 | F-055 | M | The Streamlit process is unsupervised: `subprocess.run` returns when it exits (crash, port already in use) and the web thread ends silently while the core keeps running; no retry, no message in the UI-less state. | read | WEB-R-005, WEB-D-004 | OPEN |
 | F-056 | L | The session file is written inside the package/source tree (`<package>/data/streamlit_session.yaml`): fails on read-only installs and is shared by two instances. It also holds the log path and configuration paths. | read | WEB-D-002 | OPEN |
 | F-057 | M | `OpenhemsHTTPServer.stop()` assumes a `Popen` (`proc.pid`); in normal mode `proc` is the `CompletedProcess` of `subprocess.run`, which has no `pid` ⇒ `AttributeError`. | run: `hasattr(subprocess.run(['true']),'pid')` → False | WEB-D-003 | OPEN |
+| F-058 | M | A failing `switch.turn_on/turn_off` call (HTTP 500, 401…) makes `HomeAssistantAPI.switchOn` index the error body (a dict) with `[0]` ⇒ `KeyError: 0` out of `Node.switchOn`; the strategy and the loop iteration abort (run() catches it as a generic error, without notification). | run: `test_failed_service_call_does_not_raise` (expected failure) | ha-integration.md | OPEN |
+
+Evidence added by the fake-HA tests (2026-11-19): F-016 (token in 401 logs **and** in the notification payload) = `test_token_not_in_logs`; F-014 = `test_unknown_id_does_not_kill_server`; F-034 is mitigated for the HA driver paths by `tests/utils/fake_ha.py`, but `test_emhass_adapter` still uses a real HA.
 
 ## Completeness check (§8.2)
 
