@@ -45,6 +45,7 @@ class OpenHEMSDBServer:
 		This will save in DB a snapshot of network 
 		 and all events occured since last loop.
 		"""
+		return True
 		self._cycle_id+=1
 		if not self._is_on:
 			self._events = []
@@ -61,7 +62,7 @@ class OpenHEMSDBServer:
 			if loopDelay<self._loop_delay:
 				return False
 		self._now = now
-		network_json = json.dump(self._network, default=json_default)
+		network_json = json.dumps(self._network, default=json_default)
 		snapshot = NetworkSnapshot(self._cycle_id, now, network_json)
 		self._db.save_snapshot(snapshot)
 		for i, event in enumerate(self._events):

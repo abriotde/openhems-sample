@@ -1,0 +1,23 @@
+osf: 0.0.2
+project: OHEMS
+levels:
+  L1: L1-general
+  L2: L2-functional
+  L3: L3-architectural
+  L4: L4-detailed
+  L5: L5-test
+targets:
+  - id: python
+    path: src/openhems
+    exclude:
+      - .venv
+      - venvemhass
+      - dist
+      - main.build
+      - .worktrees
+      - __pycache__
+      - src/openhems/emhass   # vendored third-party EMHASS (git submodule), not specified here
+    language: Python
+    platforms: [linux]
+    build: uv build
+    test: uv run pytest tests

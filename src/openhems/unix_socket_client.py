@@ -63,6 +63,8 @@ class UnixSocketClient:
         """
         For the client, to update a schedule for a device.
         """
+        if timeout is not None and timeout == "": # or timeout.find("-") >= 0:
+            timeout = None
         data = {
             "id": schedule_id,
             "duration": duration,
@@ -70,6 +72,8 @@ class UnixSocketClient:
         }
         resp = self.send_request(UnixSocketAction.UPDATE_SCHEDULE, data)
         # print("update_schedule() = ", resp)
+        if not resp:
+            return "Fail update schedule: no response from server"
         return resp.get("status") == "ok" or resp.get("error")
 
     def list_components(self):

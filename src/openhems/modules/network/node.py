@@ -88,7 +88,7 @@ class ApplianceConstraints():
 					self._minPowerDuration += time
 					if self.minPowerDelay is None or self._minPowerDuration>=self.minPowerDelay:
 						message += ("Offending minPower (%s) < currentPower (%s) during more than %s seconds.",
-				  			self.minPower, currentPower, self.minPowerDelay)
+				  			str(self.minPower), str(currentPower), str(self.minPowerDelay))
 						# self.node.switchOn(False) # Maybe is just starting, if switch off,
 						# we may offend minDurationOn
 						raise ConstraintsException(message, ConstraintsType.MIN_POWER)

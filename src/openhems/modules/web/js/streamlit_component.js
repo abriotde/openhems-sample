@@ -37,6 +37,17 @@ export default function({ parentElement, setStateValue, setTriggerValue, data}) 
         // console.log("ShowMe(",box,") ", row);
         row.querySelector("#conf").style.display = vis;
         node.display = box.checked;
+        if (box.checked) { // Restore duration value from input field
+            const durationVal = row.querySelector("input#duration").value;
+            if (durationVal=="" || durationVal=="00:00"){
+                node.duration = 0;
+            } else {
+                const vals = durationVal.split(":");
+                node.duration = (parseInt(vals[0])*60 + parseInt(vals[1]))*60; // Convert to seconds
+            }
+        } else { // Invalidate duration value
+            node.duration = 0;
+        }
         setStateValue("node", node);
     };
     parentElement.querySelector("input#duration").onblur = (event) => {
@@ -53,9 +64,12 @@ export default function({ parentElement, setStateValue, setTriggerValue, data}) 
         setStateValue("node", node);
     }
     parentElement.querySelector("input#timeout").onblur = (event) => {
-        const input = event.originalTarget;
-        console.log("changeTimeout() ", input);
-        node.timeout = input.value;
+        var timeoutVal = event.originalTarget.value;
+        console.log("changeTimeout() ", timeoutVal);
+        if (timeoutVal=="" || timeoutVal=="00:00"){
+            timeoutVal = "";
+        }
+        node.timeout = timeoutVal;
         setStateValue("node", node);
     }
 

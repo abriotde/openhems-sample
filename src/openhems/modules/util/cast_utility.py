@@ -36,6 +36,8 @@ class CastUtililty:
 			if value=="unavailable":
 				raise CastException("'"+value+"'", CastException.UNAVAILABLE)
 			retValue = int(float(value)) # int("0.0") crash while float("0") don't...
+		elif isinstance(value, float):
+			retValue = int(value)
 		else:
 			raise CastException("Impossible cast to int: Undefined algorythm : '"+str(type(value))+"'", 0)
 		return retValue
