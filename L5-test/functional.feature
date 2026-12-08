@@ -125,6 +125,23 @@ Feature: OpenHEMS against a fake Home-Assistant
   Scenario: Component list
     Then network.listComponents() equals HA GET /api/components
 
+  # verifies: SAF-F-005 (minPower) — test_min_power_pauses_remaining_time — passes
+  @T-FAKEHA-11
+  Scenario: A device under minPower stays on with its remaining time paused
+    Given the car has minPower 1 and minPowerDelay 60, is scheduled during off-peak and draws 0 W
+    When the core loops for longer than minPowerDelay
+    Then switch.car stays "on", its remaining duration no longer decreases
+    And one "Offending minPower" notification reaches HA
+    And the duration decreases again once the car consumes power
+    And the strategy still switches the car off after the end of off-peak
+
+  # verifies: SAF-F-001 — test_margin_is_reduced_by_each_switch_on — passes
+  @T-FAKEHA-12
+  Scenario: Each switch-on reduces the available power margin
+    Given 3000 W are available and two 2000 W devices are scheduled during off-peak
+    When the core loops twice
+    Then only the device with the highest priority is switched on
+
 Feature: Dry-run mode  (PLANNED — spec change PENDING human approval; no test or code exists yet)
   Uses the fake HA fixture of T-FAKEHA-2.
 

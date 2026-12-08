@@ -20,6 +20,7 @@ from openhems.modules.persistence import (
 	OpenHEMSDBServer
 )
 
+# pylint: disable=too-many-instance-attributes
 class OpenHEMSServer:
 	"""
 	This is the server thread witch aim to centralize information

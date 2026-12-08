@@ -67,7 +67,7 @@ class GenericContract:
 		"""
 		:return float: the peak-price
 		"""
-		val = max(self.getHoursRanges(now, attime).ranges, key=lambda s: (print("SSSS",s), s[2]))
+		val = max(self.getHoursRanges(now, attime).ranges, key=lambda s: s[2])
 		return val[2]
 
 	def getOffPeakPrice(self, now=None, attime=None):

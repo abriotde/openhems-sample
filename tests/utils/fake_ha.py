@@ -40,7 +40,7 @@ class _Fault:
 
 
 @dataclass
-class FakeHA:
+class FakeHA:  # pylint: disable=too-many-instance-attributes
     """Fake Home-Assistant: states, switches with power sensors, a grid sensor, faults."""
     token: str = "test-token"
     base_load: float = 300.0          # W always consumed by the house
@@ -156,18 +156,22 @@ class FakeHA:
             if auth != "Bearer " + self.token:
                 return 401, {"message": "401: Unauthorized"}
             self._refresh()
-            if method == "GET" and path == "/api/states":
-                return 200, list(self.states.values())
-            if method == "GET" and path.startswith("/api/states/"):
-                entity = self.states.get(path[len("/api/states/"):])
-                return (200, entity) if entity else (404, {"message": "Entity not found."})
-            if method == "GET" and path == "/api/components":
-                return 200, self.components
-            if method == "POST" and path.startswith("/api/services/switch/turn_"):
-                return 200, self._turn(path.rsplit("_", 1)[1], (body or {}).get("entity_id"))
-            if method == "POST" and path.startswith("/api/services/notify/"):
-                return 200, []
-            return 404, {"message": "404: Not Found"}
+            return self._route(method, path, body)
+
+    def _route(self, method, path, body):
+        """Answer an authorized request (the caller holds the lock)."""
+        if method == "GET" and path == "/api/states":
+            return 200, list(self.states.values())
+        if method == "GET" and path.startswith("/api/states/"):
+            entity = self.states.get(path[len("/api/states/"):])
+            return (200, entity) if entity else (404, {"message": "Entity not found."})
+        if method == "GET" and path == "/api/components":
+            return 200, self.components
+        if method == "POST" and path.startswith("/api/services/switch/turn_"):
+            return 200, self._turn(path.rsplit("_", 1)[1], (body or {}).get("entity_id"))
+        if method == "POST" and path.startswith("/api/services/notify/"):
+            return 200, []
+        return 404, {"message": "404: Not Found"}
 
     def _turn(self, new_state, entity_id):
         """HA returns the list of changed states; [] when nothing changed."""

@@ -61,7 +61,7 @@ Config keys: `minPower`, `minPowerDelay`, `maxPower`, `minDurationOn`, `minDurat
 
 | Condition (node on) | Action | Exception (prefix `For node <name> : `) |
 |---|---|---|
-| `currentPower < minPower` for ≥ `minPowerDelay` s (or no delay) | none | `ConstraintsException(MIN_POWER)` — message construction raises `TypeError` instead (F-012) |
+| `currentPower < minPower` for ≥ `minPowerDelay` s (or no delay) | stay on, schedule duration not decremented while the condition holds | `Offending minPower (<min>), device stays on but its remaining time is paused.` (MIN_POWER) |
 | `currentPower > maxPower` | switch off | `Offending maxPower (<max>) < currentPower (<cur>)` (MAX_POWER) |
 | `_duration > maxDurationOn` | switch off | `Offending maxDurationOn (<max>) < currentDuration (<d>)` |
 | (node off) `_duration > maxDurationOff` | switch on | `Offending maxDurationOff (<max>) < currentDuration (<d>)` |

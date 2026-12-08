@@ -78,10 +78,10 @@ Rules: bearer token must match else 401; `GET /api/states[/<id>]`, `/api/compone
 | STR-F-004, STR-F-005 | T-NOSELL-1, T-ANNEAL-1 | initial state only |
 | STR-F-006, STR-F-007 | T-EMHASS-1, T-FEEDBACK-1 | both fail in the current tree |
 | WEB-F-001 | T-DASH-1, T-STREAMLIT-1 | smoke only |
-| INT-F-001, INT-F-002, SAF-F-002 (via HA), HA-D-001 errors | T-FAKEHA-2…10 | good (no Internet/real HA needed) |
+| INT-F-001, INT-F-002, SAF-F-002 (via HA), HA-D-001 errors | T-FAKEHA-2…12 | good (no Internet/real HA needed) |
 | IPC-D protocol | T-IPC-1…4 | good; T-IPC-4 expected failure (F-014) |
 
-**Not covered by any test**: SCH-F-004 (condition), SCH-F-006/007/008, SAF-F-003 (re-activation), SAF-F-004, SAF-F-005 (constraints — F-012 would be caught), STR-F-003 (switchoff), STR-D-001 common helpers, nosell decisions (F-008), CFG-F-002/003/007/008, INT-F-003 grammar (only partly via fixtures), INT-F-004 (heures creuses, tarif bleu — F-029; generic is used by the fake-HA fixture), WEB-F-002..006, VPN drivers, CLI, logging, persistence, FeedbackSwitch modeliser.
+**Not covered by any test**: SCH-F-004 (condition), SCH-F-006/007/008, SAF-F-003 (re-activation), SAF-F-004, SAF-F-005 (constraints other than minPower, see T-FAKEHA-11), STR-F-003 (switchoff), STR-D-001 common helpers, nosell decisions (F-008), CFG-F-002/003/007/008, INT-F-003 grammar (only partly via fixtures), INT-F-004 (heures creuses, tarif bleu — F-029; generic is used by the fake-HA fixture), WEB-F-002..006, VPN drivers, CLI, logging, persistence, FeedbackSwitch modeliser.
 
 ## Last run (2026-11-19, `.venv/bin/python -m pytest tests -q`, Python 3.13)
 

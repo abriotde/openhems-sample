@@ -30,7 +30,7 @@ else (doSwitchOn and node scheduled):
     if node.switchOn(True, register=True): info "Switch on '<id>' successfully."; return True
     warn "Fail switch on '<id>'."; return False
 ```
-`switchOffAll()`: for each node: Switch → `switchSchedulable(node, False)` (truthy = failure → warn `Fail to switch off '<id>'`); FeedbackSwitch → `setToMin()`. `switchOnMax()`: if `marginPowerOn ≤ 0` → info `Can't switch on devices: not enough power margin : <m>` and stop; else iterate nodes by priority calling `switchSchedulable(node, True)` (Switch) or `setToMax()` (FeedbackSwitch). The in-loop margin decrement relies on `StrategyNode.changed()` whose arguments are mis-ordered (F-010) — `ASSUMPTION`: every schedulable node is attempted each loop, limited only by the per-node margin test (margin value is cached per cycle).
+`switchOffAll()`: for each node: Switch → `switchSchedulable(node, False)` (truthy = failure → warn `Fail to switch off '<id>'`); FeedbackSwitch → `setToMin()`. `switchOnMax()`: if `marginPowerOn ≤ 0` → info `Can't switch on devices: not enough power margin : <m>` and stop; else iterate nodes by priority calling `switchSchedulable(node, True)` (Switch) or `setToMax()` (FeedbackSwitch). Every schedulable node is attempted each loop, limited by the per-node margin test; each successful off→on `Node.switchOn` deducts the node `maxPower` from the cached margin for the rest of the cycle (all strategies).
 
 ## offpeak (STR-D-002) — OBSERVED
 

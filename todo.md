@@ -35,6 +35,12 @@
 
 ## Serious: features that don't work correctly
 
+### Core
+
+* Done: The minPower constraint crashes (node.py:90). The error message is built from a tuple, which raises TypeError. Your voiture has minPower: 1, so once it's on and draws less than that for 60 s (battery full, for example), each cycle stops before the strategies run. No device gets switched on or off by them, including at the end of off-peak hours.
+* Done: The power margin can be exceeded (energy_strategy.py:85 and 263). StrategyNode receives the logger as its isOn value, so the margin isn't always reduced after switching a device on. With 3000 W available, my test switched on two 2000 W devices. The overload check should only catch this on the next cycle.
+* Your off-peak hours can be ignored (rte_contract.py:239-241, generic_contract.py:43-46). The code reads offpeakHoursRanges or hoursRanges, while the defaults and schema use offpeakhoursranges. With rteheurescreuses, the prices are lost too. rtetempo isn't affected.
+
 ### IHM
 
 * Done: A programmed duration can be reset (Dashboard.py:199-209). result.node keeps its value between page refreshes, so each refresh sends the old duration to the core again. This can overwrite the countdown, for example when you change another device.
@@ -47,6 +53,16 @@
 
 
 ## Medium
+
+### Core
+
+* rtetarifbleu can't be loaded: TypeError on creation (rte_contract.py:258).
+* A switch without strategy fails at load: getDefaultStrategy() doesn't exist (homestate_updater.py:253).
+* The off-peak cache cleanup is inverted (offpeak_strategy.py:67). It keeps past periods and drops future ones, which can skew the forced start times before a deadline.
+* A sensor reporting unknown aborts the update (cast_utility.py:38). Negative decimals such as -150.5 are also rejected (line 10).
+* Grouped notifications are never sent: nothing calls NotificationManager.loop(). It would also crash with KeyError if called (notification_manager.py:182-185).
+* Configuration type conversions are thrown away (configuration_manager.py:86).
+* Rotated logs land in the current directory, not next to the log file (util/logging.py:19).
 
 ### IHM
 
@@ -66,6 +82,10 @@
 
 ## Cleanup
 
+### Core
+
+* rte_contract.py:60-61 has an API client ID and secret in comments. If they're real, revoke them, since removing the lines won't erase them from Git history.
+* A specific phone's ID is hardcoded for notifications (home_assistant_api.py:196).
 
 ### IHM
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-Core <-> web Unix-socket protocol (L4 OHEMS-IPC-D-001). Scenarios: tags @T-IPC-* in functional.feature.
+Core <-> web Unix-socket protocol (L4 OHEMS-IPC-D-001).
+Scenarios: tags @T-IPC-* in functional.feature.
 """
 import json
+import shutil
 import socket
 import sys
 import tempfile
@@ -18,9 +20,9 @@ class TestIpc(unittest.TestCase):
     """UnixSocketServer with a dict of schedules."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.path = str(Path(tmp.name) / "t.sock")
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        self.path = str(Path(tmp) / "t.sock")
         self.schedule = {"a": OpenHEMSSchedule("a", "A")}
         self.server = UnixSocketServer(self.schedule, None, socket_path=self.path)
         self.server.start()

@@ -152,6 +152,9 @@ class Switch(OutNode):
 		"""
 		sch = self.getSchedule()
 		if sch is not None and self.isOn():
+			constraints = self.getConstraints()
+			if constraints is not None and constraints.isUnderMinPower():
+				return sch.duration # Paused: the device is not really working
 			return sch.decrement_time(time)
 		return 0
 

@@ -4,12 +4,14 @@ OpenHEMS against a fake Home-Assistant (tests/utils/fake_ha.py): no real HA, no 
 Scenarios: L5-test/functional.feature (tags @T-FAKEHA-2 ... @T-FAKEHA-9).
 """
 import os
+import shutil
 import sys
 import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
+import yaml
 # pylint: disable=wrong-import-position, import-error
 sys.path.append(str(Path(__file__).parents[0]))
 import utils
@@ -22,9 +24,10 @@ SECRET = "SECRET-TOKEN-123"
 class TestFakeHA(utils.TestStrategy):
     """OpenHEMS core + HomeAssistantAPI driver against FakeHA."""
 
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
+    def setUp(self):  # pylint: disable=invalid-name
+        """Start a fake Home-Assistant with one switch."""
+        self._tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self._tmp)
         env = patch.dict(os.environ, {"NO_PROXY": "127.0.0.1"})
         env.start()
         self.addCleanup(env.stop)
@@ -36,11 +39,11 @@ class TestFakeHA(utils.TestStrategy):
 
     def conf(self, **kwargs):
         """Write the configuration for self.ha and return its path."""
-        return ha_config(Path(self._tmp.name) / "openhems.yaml", self.ha, **kwargs)
+        return ha_config(Path(self._tmp) / "openhems.yaml", self.ha, **kwargs)
 
     # T-FAKEHA-2 verifies INT-F-001, STR-F-002, SCH-F-001/003
     def test_offpeak_switches_on_through_ha(self):
-        """In off-peak, a scheduled car is switched on by a HA service call and its time decrements."""
+        """In off-peak, a scheduled car is switched on by HA service call and its time decreases."""
         self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))
         self.set_nodes_values(["car"], scheduled_durations=[3600])
         self.loop(30)
@@ -72,7 +75,10 @@ class TestFakeHA(utils.TestStrategy):
 
     # T-FAKEHA-5 verifies SAF-F-006 / HA-D-001 (unavailable)
     def test_unavailable_sensor_raises_updater_exception(self):
-        """A sensor reported 'unavailable' makes the loop raise HomeStateUpdaterException (run() catches it)."""
+        """
+        A sensor reported 'unavailable' makes the loop raise HomeStateUpdaterException
+        (run() catches it).
+        """
         self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))
         self.ha.unavailable("sensor.grid_power")
         with self.assertRaises(HomeStateUpdaterException):
@@ -113,6 +119,52 @@ class TestFakeHA(utils.TestStrategy):
         self.ha.fail_next("turn_on", status=500)
         self.loop(30)
         self.assertEqual(self.ha.state("switch.car"), "off")
+
+    # T-FAKEHA-11 verifies SAF-F-005 (minPower) — F-012
+    def test_min_power_pauses_remaining_time(self):
+        """Under minPower: stays on, time paused, one notification, off after off-peak."""
+        path = self.conf()
+        conf = yaml.safe_load(path.read_text(encoding="utf-8"))
+        conf["network"]["nodes"][1]["constraints"] = {"minPower": 1, "minPowerDelay": 60}
+        path.write_text(yaml.safe_dump(conf), encoding="utf-8")
+        self.ha.add_switch("car", watts=0)  # battery full: on but draws nothing
+        self.init(path, now=datetime(2025, 4, 10, 5, 55, 0))
+        self.set_nodes_values(["car"], scheduled_durations=[3600])
+        schedule = self.nodes["car"].getSchedule()
+        for _ in range(4):
+            self.loop(30)
+        paused = schedule.duration
+        for _ in range(3):
+            self.loop(30)
+        self.assertEqual(schedule.duration, paused)
+        self.assertEqual(self.ha.state("switch.car"), "on")
+        self.ha.add_switch("car", watts=1800, state="on")  # consumes again
+        self.loop(30)
+        self.assertEqual(schedule.duration, paused - 30)
+        self.ha.add_switch("car", watts=0, state="on")
+        for _ in range(4):  # off-peak ends at 06:00
+            self.loop(30)
+        self.assertEqual(self.ha.calls("switch/turn_off"), [{"entity_id": "switch.car"}])
+        msgs = [c["message"] for c in self.ha.calls("notify/persistent_notification")]
+        self.assertEqual(len([m for m in msgs if "Offending minPower" in m]), 1)
+
+    # T-FAKEHA-12 verifies SAF-F-001 (power margin) — F-010
+    def test_margin_is_reduced_by_each_switch_on(self):
+        """With 3000 W available, only one of two 2000 W devices is switched on."""
+        self.ha.add_switch("heater", watts=2000)
+        self.ha.base_load = 2000  # 6000 - 2000 - marginPower 1000 = 3000 W available
+        path = self.conf()
+        conf = yaml.safe_load(path.read_text(encoding="utf-8"))
+        conf["network"]["nodes"].append(
+            {"id": "heater", "class": "switch", "currentPower": "sensor.heater_power",
+             "maxPower": 2000, "isOn": "switch.heater", "strategy": "offpeak", "priority": 40})
+        path.write_text(yaml.safe_dump(conf), encoding="utf-8")
+        self.init(path, now=datetime(2025, 4, 10, 23, 0, 0))
+        self.set_nodes_values(["car", "heater"], scheduled_durations=[3600, 3600])
+        self.loop(30)
+        self.assertEqual(self.ha.calls("switch/turn_on"), [{"entity_id": "switch.car"}])
+        self.loop(30)  # next cycle: the running car is counted, still no room
+        self.assertEqual(self.ha.calls("switch/turn_on"), [{"entity_id": "switch.car"}])
 
     # verifies WEB-F-007 (component list used by the configuration assistant)
     def test_list_components(self):
