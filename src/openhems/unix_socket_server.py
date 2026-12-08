@@ -94,8 +94,9 @@ class UnixSocketServer:
                 )
                 response = json.dumps(components)
                 conn.send(response.encode('utf-8'))
-        except (json.JSONDecodeError, ConnectionResetError, BrokenPipeError, AttributeError) as e:
-            print("Error handling socket request:", e, file=sys.stderr)
-            conn.send(json.dumps({"error": str(e)}).encode('utf-8'))
+        except Exception as e: # pylint: disable=broad-exception-caught
+            # Always answer, and never let an error stop the server thread.
+            self.logger.exception("Error handling socket request")
+            conn.send(json.dumps({"error": repr(e)}).encode('utf-8'))
         finally:
             conn.close()

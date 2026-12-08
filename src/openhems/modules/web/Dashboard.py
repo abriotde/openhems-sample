@@ -200,7 +200,7 @@ def manage_schedules_page2(mode=0):
             print("Node: ", result.node)
             duration = result.node.get("duration")
             timeout = result.node.get("timeout")
-            if timeout=="0":
+            if not timeout or timeout=="0": # "" when the field is cleared
                 timeout = None
             else:
                 timeout = CastUtililty.toTypeDatetime(timeout).strftime("%Y-%m-%d %H:%M")

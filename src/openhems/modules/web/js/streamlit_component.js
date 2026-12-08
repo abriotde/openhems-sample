@@ -31,7 +31,7 @@ export default function({ parentElement, setStateValue, setTriggerValue, data}) 
             </span>
         </span></div></div>`;
     parentElement.querySelector("input[type=checkbox]").onclick = (event) => {
-        const box = event.originalTarget;
+        const box = event.currentTarget;
         var vis = (box.checked) ? "inline" : "none";
         var row = box.parentElement.parentElement;
         // console.log("ShowMe(",box,") ", row);
@@ -51,7 +51,7 @@ export default function({ parentElement, setStateValue, setTriggerValue, data}) 
         setStateValue("node", node);
     };
     parentElement.querySelector("input#duration").onblur = (event) => {
-        const durationVal = event.originalTarget.value;
+        const durationVal = event.currentTarget.value;
         // console.log("changeDuration() ", input);
         var duration;
         if (durationVal=="" || durationVal=="00:00"){
@@ -64,7 +64,7 @@ export default function({ parentElement, setStateValue, setTriggerValue, data}) 
         setStateValue("node", node);
     }
     parentElement.querySelector("input#timeout").onblur = (event) => {
-        var timeoutVal = event.originalTarget.value;
+        var timeoutVal = event.currentTarget.value;
         console.log("changeTimeout() ", timeoutVal);
         if (timeoutVal=="" || timeoutVal=="00:00"){
             timeoutVal = "";
