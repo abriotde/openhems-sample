@@ -197,7 +197,7 @@ def manage_schedules_page2(mode=0):
         node["id"] = node_id
         result = get_device_programm_component(node, on_node_change=on_node_change)
         if result.node:
-            print("Node: ", result.node)
+            # print("Node: ", result.node)
             duration = result.node.get("duration")
             timeout = result.node.get("timeout")
             if not timeout or timeout=="0": # "" when the field is cleared

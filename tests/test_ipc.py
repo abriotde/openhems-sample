@@ -64,9 +64,8 @@ class TestIpc(unittest.TestCase):
         self.assertEqual(self.request({"action": "nope"}), b"")
 
     # T-IPC-4 verifies WEB-F-009 / SAF-F-006 robustness — F-014
-    @unittest.expectedFailure
     def test_unknown_id_does_not_kill_server(self):
-        """A bad id must not stop the server (currently the accept thread dies: F-014)."""
+        """A bad id must not stop the server (F-014)."""
         self.request({"action": "update_schedule", "id": "zzz"})
         answer = self.request({"action": "get_schedule"})
         self.assertIsNotNone(answer)

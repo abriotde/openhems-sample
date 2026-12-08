@@ -106,12 +106,11 @@ def save_config(config: dict|str, config_page: str, schema=None):
 
 def snake_case(s):
     """
-    Convert a string to snake case.
+    Convert a string to an identifier: lowercase words separated by "-".
+    Accented letters are kept.
     """
-    return '-'.join(
-        re.sub(r"(\s|_|-)+"," ",
-        re.sub(r"[A-Z]{2,}(?=[A-Z][a-z]+[0-9]*|\b)|[A-Z]?[a-z]+[0-9]*|[A-Z]|[0-9]+",
-        lambda mo: ' ' + mo.group(0).lower(), s)).split())
+    s = re.sub(r"(?<=[a-zà-öø-ÿ0-9])(?=[A-ZÀ-ÖØ-Þ])", " ", s) # Split camelCase
+    return "-".join(re.findall(r"[^\W_]+", s.lower()))
 
 def save_basic_config(
         basic_config: BasicConfiguration,
@@ -130,8 +129,8 @@ def save_basic_config(
     for device in basic_config.devices:
         print("Device: ", device)
         new_node = {
-            "id": device.get("name").lower(),
-            "name": snake_case(device.get("name")),
+            "id": snake_case(device.get("name")),
+            "name": device.get("name").strip(),
             "strategy": device.get("strategy"),
             "class": "switch",
             "isOn": device.get("is_on"),
