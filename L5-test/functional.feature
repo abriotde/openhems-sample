@@ -106,7 +106,7 @@ Feature: OpenHEMS against a fake Home-Assistant
     When the application is created
     Then the warnings contain "Fail get states of Home-Assistant"
 
-  # verifies: QUA-F-004 — test_token_not_in_logs — EXPECTED FAILURE (F-016)
+  # verifies: QUA-F-004 — test_token_not_in_logs (F-016, token part fixed)
   @T-FAKEHA-8
   Scenario: Secrets are not logged
     Given HA rejects the token

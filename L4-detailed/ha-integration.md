@@ -17,7 +17,7 @@ Base URL: env `SUPERVISOR_TOKEN` present → `http://supervisor/core/api` with t
 | Situation | Behaviour |
 |---|---|
 | network error (HTTPError, timeouts, ConnectionError) | `HomeStateUpdaterException("Unable to access Home Assistance instance, check URL : <url><path> (<data>) : <error>")` |
-| status ≠ 200 | sleep (starts 2 s, doubles to max 64 s on each error, halves to min 1 s on success); message by code: 500 `Unable to access Home Assistance due to error, check devices are up (<path>, <data>)`; 401 `Unable to access Home Assistance instance, (url=<path>, token=<TOKEN>, <data>)If using addon, try setting url and token to 'empty'` (token printed, F-016); 404 `Invalid URL <url><path>`; other >299 `Request Get Error: <status>` (the text goes through `format_map(locals())`; a `KeyError` from braces in interpolated data is swallowed, other errors are not, F-025); logged and notified (except for the two notify URLs) |
+| status ≠ 200 | sleep (starts 2 s, doubles to max 64 s on each error, halves to min 1 s on success); message by code: 500 `Unable to access Home Assistance due to error, check devices are up (<path>, <data>)`; 401 `Unable to access Home Assistance instance, (url=<path>, <data>)If using addon, try setting url and token to 'empty'`; 404 `Invalid URL <url><path>`; other >299 `Request Get Error: <status>` (the text goes through `format_map(locals())`; a `KeyError` from braces in interpolated data is swallowed, other errors are not, F-025); logged and notified (except for the two notify URLs) |
 | `GET /states` fails | `ConfigurationException("Fail get states of Home-Assistant. Check the Home-Assistant server is up and check 'Api' tab's parameters.")` |
 | non-JSON body | `{}` |
 

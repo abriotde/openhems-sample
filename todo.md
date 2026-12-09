@@ -93,3 +93,30 @@
 * trad() and load_translations() are never called, and the path they use is wrong (src/src/...).
 * manage_schedules_page() and its helpers in Dashboard.py were replaced by manage_schedules_page2().
 
+
+The problem today
+Each strategy switches devices itself, one after another. Priority between strategies depends on their order in the configuration, a device with no strategy can be driven by several of them, and safety rules are spread across the server, strategies and nodes.
+What I suggest
+Planner (every 15–60 min)   prices + solar forecast + needs → plan per time slot
+Controller (every cycle)    plan + live power → requested states
+Arbiter (single)            overload, min/max durations, priority → commands
+Updater (as today)          Home Assistant
+Describe needs, not strategies: "the car needs 10 kWh by 7:00, can be interrupted, 2 kW". Off-peak, solar surplus and Tempo then become inputs to one cost calculation.
+One price timeline: buy and sell price per slot. EMHASS can remain an optional planner, with a simple "cheapest slots first" one as the default.
+Record history: persistence is currently inactive, so you can't measure whether a change saves money or forecast your usage.
+Fix these first
+I found these by reading the code; I haven't run tests to confirm them.
+Devices can stay disabled after an overload (src/openhems/server.py:213). A device is re-enabled only if its maximum power is larger than the margin, so the test looks reversed.
+EMHASS can switch off other strategies' devices (src/openhems/modules/energy_strategy/emhass_strategy.py:122). With no plan, it calls network.switchOffAll().
+The optimization reruns every cycle while anything is scheduled (src/openhems/modules/energy_strategy/energy_strategy.py:164). self.deferables is emptied before the comparison, so everything always looks new.
+
+1. Fix these first
+I found these by reading the code; I haven't run tests to confirm them.
+* Devices can stay disabled after an overload (src/openhems/server.py:213). A device is re-enabled only if its maximum power is larger than the margin, so the test looks reversed.
+* EMHASS can switch off other strategies' devices (src/openhems/modules/energy_strategy/emhass_strategy.py:122). With no plan, it calls network.switchOffAll().
+* The optimization reruns every cycle while anything is scheduled (src/openhems/modules/energy_strategy/energy_strategy.py:164). self.deferables is emptied before the comparison, so everything always looks new.
+* off-peak hours being ignored because of a configuration key mismatch. That one directly affects your bill.
+2. Record power, prices and switching decisions.
+3. Add the arbiter, keeping the current strategies as sources of requests.
+4. Build the planner, and compare it with your recorded data in dry-run mode (already proposed in your architecture document) before letting it control anything.
+

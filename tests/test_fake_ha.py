@@ -41,6 +41,15 @@ class TestFakeHA(utils.TestStrategy):
         """Write the configuration for self.ha and return its path."""
         return ha_config(Path(self._tmp) / "openhems.yaml", self.ha, **kwargs)
 
+    def init_with_wrong_token(self):
+        """Init with a refused token, return the logs (expected errors are not printed)."""
+        path = self.conf()
+        self.ha.token = "another-token"
+        # Skip the back-off delay the driver applies after each failed call
+        with patch("time.sleep"), self.assertLogs(level="DEBUG") as logs:
+            self.init(path)
+        return "\n".join(logs.output)
+
     # T-FAKEHA-2 verifies INT-F-001, STR-F-002, SCH-F-001/003
     def test_offpeak_switches_on_through_ha(self):
         """In off-peak, a scheduled car is switched on by HA service call and its time decreases."""
@@ -95,20 +104,14 @@ class TestFakeHA(utils.TestStrategy):
     # T-FAKEHA-7 verifies CFG-F-006, HA-D-001 (401)
     def test_wrong_token_is_a_warning(self):
         """Wrong token: the application still exists, with an explicit warning."""
-        path = self.conf()
-        self.ha.token = "another-token"
-        self.init(path)
+        logs = self.init_with_wrong_token()
+        self.assertIn("Unable to access Home Assistance instance", logs)
         self.assertTrue(any("Fail get states of Home-Assistant" in w for w in self.app.warnings))
 
     # T-FAKEHA-8 verifies QUA-F-004 (secrets not in logs) — F-016
-    @unittest.expectedFailure
     def test_token_not_in_logs(self):
-        """Secrets must not be logged (currently the 401 message prints the token: F-016)."""
-        path = self.conf()
-        self.ha.token = "another-token"
-        with self.assertLogs(level="ERROR") as logs:
-            self.init(path)
-        self.assertNotIn(SECRET, "\n".join(logs.output))
+        """Secrets must not be logged, even when Home-Assistant refuses the token (F-016)."""
+        self.assertNotIn(SECRET, self.init_with_wrong_token())
 
     # T-FAKEHA-9 verifies SAF-F-006 / HA-D-001 (service error)
     @unittest.expectedFailure

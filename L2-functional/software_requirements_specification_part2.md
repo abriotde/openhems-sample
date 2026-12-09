@@ -32,7 +32,7 @@ The functional requirements are in the area documents (`scheduling`, `strategies
 | QUA-F-001 | *Reaction time*: no guarantee; default loop delay 30 s, minimum 1 s, practical reaction > 10 s. | DOCUMENTED |
 | QUA-F-002 | *Reliability*: no single failure (HA error, bad value, constraint, invalid node/strategy configuration) stops the core or the web UI. | DOCUMENTED (SAF-F-006, SAF-F-008, CFG-F-006) |
 | QUA-F-003 | *Safety*: never exceed installation limits (margin power). Not suitable for critical uses. | DOCUMENTED (SAF-F-001) |
-| QUA-F-004 | *Privacy*: no data leaves the home except the optional external calls (OHEMS-GEN-F-002). Secrets must not be disclosed in logs — **not met today** (F-016, F-017). | DOCUMENTED / OBSERVED |
+| QUA-F-004 | *Privacy*: no data leaves the home except the optional external calls (OHEMS-GEN-F-002). Secrets must not be disclosed in logs — **not met today** (F-017; the token leak of F-016 is fixed). | DOCUMENTED / OBSERVED |
 | QUA-F-005 | *Security*: no built-in access control (F-019) and configuration text is executed (F-018) — **current behaviour, not a requirement**; target to be decided by a human. | OBSERVED (ASSUMPTION on intent) |
 | QUA-F-006 | *Resource use*: runs on small hardware (Raspberry-Pi class / HA add-on, ARM 32/64 images); EMHASS and annealing strategies are opt-in because of CPU/RAM cost. | DOCUMENTED / OBSERVED |
 | QUA-F-007 | *Localisation*: UI French (hard-coded) with English/French keys for tooltips; documentation English/French. | OBSERVED |
