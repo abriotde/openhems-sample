@@ -113,7 +113,7 @@ Feature: OpenHEMS against a fake Home-Assistant
     When the application is created
     Then no ERROR log or notification contains the token
 
-  # verifies: SAF-F-006, HA-D-001 (service error) — test_failed_service_call_does_not_raise — EXPECTED FAILURE (F-058)
+  # verifies: SAF-F-006, HA-D-001 (service error) — test_failed_service_call_does_not_raise
   @T-FAKEHA-9
   Scenario: A failing switch command leaves the device off without exception
     Given HA answers HTTP 500 to switch.turn_on and the car is scheduled during off-peak

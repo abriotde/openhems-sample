@@ -160,6 +160,10 @@ class HomeAssistantAPI(HomeStateUpdater):
 				"/services/switch/turn_"+expectStr,
 				{"entity_id": entityId}
 			)
+			if not isinstance(response, list):
+				# Error body (callAPI() already logged it and notified): the switch didn't change.
+				self.logger.warning("Fail to switch %s '%s'.", expectStr, entityId)
+				return not isOn
 			if len(response)==0: # Case there is no change in switch position
 				# print("HomeAssistantAPI.switch"+expectStr+"(",entityId,") : Nothing to do.")
 				return isOn

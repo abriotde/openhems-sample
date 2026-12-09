@@ -114,7 +114,6 @@ class TestFakeHA(utils.TestStrategy):
         self.assertNotIn(SECRET, self.init_with_wrong_token())
 
     # T-FAKEHA-9 verifies SAF-F-006 / HA-D-001 (service error)
-    @unittest.expectedFailure
     def test_failed_service_call_does_not_raise(self):
         """A 500 on switch.turn_on must leave the car off without an exception (F-058)."""
         self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))

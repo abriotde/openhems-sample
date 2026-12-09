@@ -3,6 +3,7 @@ This  implement a 'DB server'.
 """
 import datetime
 import json
+import logging
 from pathlib import Path
 from openhems.modules.persistence import (
 	SqliteRepository, NetworkSnapshot, EventDB, RecordDB
@@ -10,6 +11,8 @@ from openhems.modules.persistence import (
 from openhems.modules.util import (
 	json_default, ConfigurationManager
 )
+
+logger = logging.getLogger(__name__)
 
 class OpenHEMSDBServer:
 	"""
@@ -105,7 +108,16 @@ class Recorder():
 		self.deviceId = None
 		self.tablename = tablename
 		self._count = 0
-		self._server = OpenHEMSDBServer.getInstance()
+		# Records are kept here to model the device (FeedbackSwitch) even
+		# if the DB server is not running yet or the DB is not usable.
+		self._records = []
+
+	@property
+	def _server(self):
+		"""
+		The DB server is created after the network (so after this recorder): get it lazily.
+		"""
+		return OpenHEMSDBServer.getInstance()
 
 
 	def __del__(self):
@@ -135,9 +147,9 @@ class Recorder():
 		vals = [] # a record : List of tuples (time from start, sensor value)
 		oldStep = 0
 		initTime = 0
-		for row in self._server._db.get_records(self.tablename, deviceId, stepType):
-			# logger.debug("Row: %s", row)
-			record:RecordDB = row
+		for record in self._records:
+			if record.device != deviceId or record.subtype != stepType:
+				continue
 			if oldStep != record.step:
 				initTime = record.timestamp
 				oldStep = record.step
@@ -161,14 +173,16 @@ class Recorder():
 		Record the sensor value in a database.
 		"""
 		if self._stepId==0:
-			self._server.logger.debug("Do not record, _stepId==0.")
+			logger.debug("Do not record, _stepId==0.")
 			return # deviceId/stepType are not set
 		self.connect()
 		if now is None:
 			now = datetime.datetime.now()
 		record = RecordDB(None, now, self.tablename, 
 					self.deviceId, self.stepType, self._stepId, value)
-		self._server.record(record)
+		self._records.append(record)
+		if self._server is not None: # To be stored by the DB server when it will be active.
+			self._server.record(record)
 		self._count += 1
 
 	def commit(self):
