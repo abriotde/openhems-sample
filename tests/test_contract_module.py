@@ -17,6 +17,9 @@ sys.path.append(str(ROOT_PATH / "src"))
 from openhems.modules.contract import (
     RTETempoContract
 )
+from openhems.modules.contract.generic_contract import GenericContract
+from openhems.modules.contract.rte_contract import RTEHeuresCreusesContract
+from openhems.modules.util import ConfigurationManager
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +77,45 @@ class TestContractModule(unittest.TestCase):
         return self._colors[color]
 
     # pylint: disable=invalid-name
+    def check_offpeak(self, contract, price_offpeak, price_peak):
+        """
+        Check the contract is offpeak 23h-7h (default price on those, else other price).
+        """
+        night = datetime(2025, 4, 10, 2, 0, 0)
+        day = datetime(2025, 4, 10, 12, 0, 0)
+        self.assertEqual(contract.getHoursRanges().checkRange(night)[0], True)
+        self.assertEqual(contract.getHoursRanges().checkRange(day)[0], False)
+        self.assertEqual(contract.getPrice(attime=night), price_offpeak)
+        self.assertEqual(contract.getPrice(attime=day), price_peak)
+
+    def test_offpeak_hours_configuration_keys(self):
+        """
+        Off-peak hours/prices set in configuration must be used,
+        whatever the key case or the historical name.
+        """
+        conf = ConfigurationManager()
+        prices = {"defaultPrice": 0.1, "outRangePrice": 0.2}
+        for key in ("offpeakhoursranges", "offpeakHoursRanges", "hoursRanges"):
+            contract = GenericContract.fromdict({key: ["23h-7h"]} | prices, conf)
+            self.check_offpeak(contract, 0.1, 0.2)
+            # The node configuration is completed with an empty default of the main key.
+            completed = {"offpeakhoursranges": [], key: ["23h-7h"]} | prices
+            self.check_offpeak(GenericContract.fromdict(completed, conf), 0.1, 0.2)
+        for suffix in ("price", "Price"):
+            dictConf = {"offpeakhoursranges": ["23h-7h"],
+                "peak"+suffix: 0.27, "offpeak"+suffix: 0.2}
+            contract = RTEHeuresCreusesContract.fromdict(dictConf, conf)
+            self.check_offpeak(contract, 0.2, 0.27)
+
+    def test_offpeak_hours_default_values(self):
+        """
+        Without node configuration, rteheurescreuses uses the default offpeak hours and prices.
+        """
+        contract = RTEHeuresCreusesContract.fromdict({}, ConfigurationManager())
+        night = datetime(2025, 4, 10, 2, 0, 0)
+        self.assertTrue(contract.getHoursRanges().checkRange(night)[0])
+        self.assertEqual(contract.getPrice(attime=night), 0.2068)
+
     def test_rtetempo_colors(self):
         """
         Test default values/overridden/singleton/unknown key

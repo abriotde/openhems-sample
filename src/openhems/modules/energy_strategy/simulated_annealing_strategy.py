@@ -47,7 +47,7 @@ class SimulatedAnnealingStrategy(EnergyStrategy):
 		self._bestSolution = None
 		self._bestGoal = None
 		self._totalPower = None
-		self.deferables = {}
+		self._nodes = {} # nodes by id, as optimized by the last eval()
 
 	def eval(self):
 		"""
@@ -68,7 +68,7 @@ class SimulatedAnnealingStrategy(EnergyStrategy):
 		# sellTaxPercent = 100 * (buyCost - sellCost) / buyCost if buyCost != 0 else 0
 		nodes = self.getNodes()
 		for node in nodes:
-			self.deferables[node.id] = node
+			self._nodes[node.id] = node
 		self._bestSolution, self._bestGoal, self._totalPower \
 			= self._algo.run(
 			nodes,
@@ -91,7 +91,7 @@ class SimulatedAnnealingStrategy(EnergyStrategy):
 		for equipment in self._bestSolution:
 			nodeId = equipment.name
 			requestedPower = equipment.requestedPower
-			node = self.deferables.get(nodeId)
+			node = self._nodes.get(nodeId)
 			if node is None:
 				continue
 			state = requestedPower>0

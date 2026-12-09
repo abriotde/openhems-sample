@@ -225,7 +225,7 @@ class OpenHEMSServer:
 			elems = self.network.getAll("switch")
 			for elem in elems:
 				if not elem.isActivate():
-					if elem.getMaxPower()>marginPowerOn: # re-activate the node
+					if elem.getMaxPower()<=marginPowerOn: # re-activate the node
 						elem.setActivate(True)
 						# Do just one at each loop for safety
 						return marginPowerOn

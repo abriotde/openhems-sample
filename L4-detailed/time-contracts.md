@@ -31,8 +31,8 @@ Parameter lookup `get(key, dict, type)`: contract dict, else `default.node.publi
 
 | Class | Parameters | Behaviour |
 |---|---|---|
-| generic | `offpeakhoursranges`(code reads `hoursRanges`, F-029), `defaultPrice`, `outRangePrice`, `sellPrice` | off-peak ranges at `defaultPrice`, rest at `outRangePrice`; `getPrice(now, attime)`; constant `sellPrice` |
-| rteheurescreuses | `peakPrice`, `offpeakPrice`, `offpeakHoursRanges` | as generic |
+| generic | `offpeakhoursranges` (alias `hoursRanges`; node keys are case-insensitive), `defaultPrice`, `outRangePrice`, `sellPrice` | off-peak ranges at `defaultPrice`, rest at `outRangePrice`; `getPrice(now, attime)`; constant `sellPrice` |
+| rteheurescreuses | `peakprice`, `offpeakprice`, `offpeakhoursranges` | as generic |
 | rtetarifbleu | `price` | intended: flat price; **crashes** (F-029) |
 | rtetempo | `color`, `nextcolor` (HA entities), `peakprice.<c>`, `offpeakprice.<c>` for c ∈ bleu/blanc/rouge, `offpeakhoursranges` (default 22h–6h) | one HoursRanges per colour; tempo day runs 06:00→06:00: limits set each call; colour for *now*: entity value lowercased (cached per hour), API if entity missing/not a string; colour for tomorrow: `nextcolor` entity else API; past day: API. Unknown colour → `ConfigurationException("getHoursRanges() : RTETempoContract : Color '<c>' is not defined in configuration.The configuration must specified it or the API not get this.")` |
 

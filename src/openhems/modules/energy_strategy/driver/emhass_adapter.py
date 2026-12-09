@@ -4,6 +4,9 @@ Module to use [EMHASS](https://github.com/davidusb-geek/emhass) on OpenHEMS
 """
 
 import os
+import asyncio
+import inspect
+import concurrent.futures
 import logging
 import json
 import sys
@@ -37,6 +40,24 @@ else:
 import emhass.command_line as em
 import emhass.utils as em_utils
 
+
+def runEmhass(result):
+	"""
+	Since EMHASS 0.1x, many of its functions are coroutines (async def).
+	OpenHEMS is synchronous, so wait for the result if it is a coroutine
+	 (Still works with older EMHASS versions returning the value directly).
+	"""
+	if not inspect.isawaitable(result):
+		return result
+	async def _wait():
+		return await result
+	try:
+		asyncio.get_running_loop()
+	except RuntimeError: # No loop in this thread: usual case.
+		return asyncio.run(_wait())
+	# A loop is running in this thread : we can't block it, so use an other thread.
+	with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+		return executor.submit(asyncio.run, _wait()).result()
 
 class Deferrable:
 	"""
@@ -111,15 +132,16 @@ class EmhassAdapter:
 		emhassConfig = self._emhassConf['config_path']
 		self.logger.info("Load config_default.json : %s, emhass_config.yaml : %s",
 			configDefaultJson, emhassConfig)
-		config = em_utils.build_config(self._emhassConf, self.logger,\
-			configDefaultJson, legacy_config_path=emhassConfig)
+		config = runEmhass(em_utils.build_config(self._emhassConf, self.logger,\
+			configDefaultJson, legacy_config_path=emhassConfig))
 		# print("config:",config)
 		self.logger.info("Load emhass_secrets.yaml : %s", self._secretsPath)
 		paramsSecrets = {}
-		self._emhassConf, builtSecrets = em_utils.build_secrets(\
-			self._emhassConf, self.logger, secrets_path=str(self._secretsPath))
+		self._emhassConf, builtSecrets = runEmhass(em_utils.build_secrets(\
+			self._emhassConf, self.logger, secrets_path=str(self._secretsPath)))
 		paramsSecrets.update(builtSecrets)
-		self._params = em_utils.build_params(self._emhassConf, paramsSecrets, config, self.logger)
+		self._params = runEmhass(
+			em_utils.build_params(self._emhassConf, paramsSecrets, config, self.logger))
 
 	def performOptim(self, actionName:str = "dayahead-optim", costfun:str = "profit"):
 		"""
@@ -127,42 +149,34 @@ class EmhassAdapter:
 		"""
 		self.logger.debug("EmhassAdapter.performOptim(%s, %s) for %s",
 			actionName, costfun, str(self))
-		runtimeparams = None
+		# The deferrable loads are given as EMHASS runtime parameters : EMHASS then builds
+		# its model for them. (Changing them in optim_conf afterwards is too late.)
+		runtimeparams = json.dumps({
+			'number_of_deferrable_loads': len(self.deferables),
+			'nominal_power_of_deferrable_loads': [d.power for d in self.deferables],
+			'operating_hours_of_each_deferrable_load': [
+				d.getDurationInHours() for d in self.deferables],
+			'start_timesteps_of_each_deferrable_load': [d.startTimestep for d in self.deferables],
+			'end_timesteps_of_each_deferrable_load': [d.endTimestep for d in self.deferables],
+			'set_deferrable_load_single_constant': [d.constant for d in self.deferables],
+			'set_deferrable_startup_penalty': [d.startPenalty for d in self.deferables],
+			'treat_deferrable_load_as_semi_cont': [d.asSemiCont for d in self.deferables],
+		})
 		params = self._params if isinstance(self._params, str) else json.dumps(self._params)
 		# print("params:",params)
-		inputDataDict = em.set_input_data_dict(self._emhassConf, costfun,
-				params, runtimeparams, actionName, self.logger)
+		inputDataDict = runEmhass(em.set_input_data_dict(self._emhassConf, costfun,
+				params, runtimeparams, actionName, self.logger))
 
 		assert not isinstance(inputDataDict, bool)
 		if isinstance(inputDataDict, bool):
 			return False
-
-		optimConf = inputDataDict['opt'].optim_conf
-		optimConf['num_def_loads'] = len(self.deferables)
-		optimConf['P_deferrable_nom'] = [d.power for d in self.deferables]
-		optimConf['def_total_hours'] = [d.getDurationInHours() for d in self.deferables]
-		optimConf['def_start_timestep'] = [d.startTimestep for d in self.deferables]
-		optimConf['def_end_timestep'] = [d.endTimestep for d in self.deferables]
-		optimConf['set_def_constant'] = [d.constant for d in self.deferables]
-		optimConf['def_start_penalty'] = [d.startPenalty for d in self.deferables]
-		optimConf['treat_def_as_semi_cont'] = [d.asSemiCont for d in self.deferables]
-
-		optimConf['number_of_deferrable_loads'] = optimConf['num_def_loads']
-		optimConf['nominal_power_of_deferrable_loads'] = optimConf['P_deferrable_nom']
-		optimConf['operating_hours_of_each_deferrable_load'] = optimConf['def_total_hours']
-		optimConf['treat_deferrable_load_as_semi_cont'] = optimConf['treat_def_as_semi_cont']
-		optimConf['set_deferrable_load_single_constant'] = optimConf['set_def_constant']
-		optimConf['set_deferrable_startup_penalty'] = optimConf['def_start_penalty']
-		optimConf['end_timesteps_of_each_deferrable_load'] = optimConf['def_end_timestep']
-		optimConf['start_timesteps_of_each_deferrable_load'] = optimConf['def_start_timestep']
-		# print("New opt:", inputDataDict['opt'].optim_conf)
 
 		# 'list_hp_periods': {
 		#    'period_hp_1': [{'start': '02:54'}, {'end': '15:24'}],
 		#    'period_hp_2': [{'start': '17:24'}, {'end': '20:24'}]
 		#  } 'load_cost_hp': 0.1907, 'load_cost_hc': 0.1419, 'prod_sell_price': 0.065
 
-		emhassData = em.dayahead_forecast_optim(inputDataDict, self.logger)
+		emhassData = runEmhass(em.dayahead_forecast_optim(inputDataDict, self.logger))
 		return emhassData
 
 	@staticmethod
@@ -400,7 +414,8 @@ Altitude: {altitude}
 		"""
 		Create EmhassAdapter with parameters for standard OpenHEMS installations
 		"""
-		print(f"createFromOpenHEMS({configurationGlobal}, {configurationEmhass})")
+		# Do not log configurationGlobal: it contains the Home-Assistant token.
+		logger.debug("createFromOpenHEMS(%s)", configurationEmhass)
 		dataPath = Path("/tmp/emhass_data")
 		if not os.path.exists(dataPath):
 			os.mkdir(dataPath)

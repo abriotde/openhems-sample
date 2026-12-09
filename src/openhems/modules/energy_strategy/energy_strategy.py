@@ -145,14 +145,14 @@ class EnergyStrategy:
 	def updateDeferables(self):
 		"""
 		Update scheduled devices list.
-		It evolved if a node as been manually added
-		 or scheduled duration have been manually changed
-		 or duration evolved due to switched on
+		It evolved if a node as been manually added or removed
+		 or scheduled duration have been manually changed.
+		A duration which just decreases because the device is on is the normal countdown,
+		 not a change.
 		Return true if schedule has been updated
 		"""
 		# self.logger.debug("EnergyStrategy.updateDeferables()")
 		update = False
-		self.deferables = {}
 		for node in self.getNodes():
 			nodeId = node.id
 			isScheduled = node.isScheduled()
@@ -165,9 +165,13 @@ class EnergyStrategy:
 				if not isScheduled: # Remove a deferrable
 					del self.deferables[nodeId]
 					update = True
-				elif deferable.getDuration()!=node.getSchedule().duration: # update a deferrable
-					update = True
-					deferable.setDuration(node.getSchedule().duration)
+				else:
+					oldDuration = deferable.getDuration()
+					duration = node.getSchedule().duration
+					if duration!=oldDuration: # update a deferrable
+						deferable.setDuration(duration)
+						if duration>oldDuration or not node.isOn():
+							update = True
 		self.logger.debug("EnergyStrategy.updateDeferables() => %s : %s", update, self.deferables)
 		return update
 

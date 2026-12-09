@@ -17,6 +17,7 @@ sys.path.append(str(Path(__file__).parents[0]))
 import utils
 from utils.fake_ha import FakeHA, ha_config
 from openhems.modules.network import HomeStateUpdaterException
+from openhems.modules.energy_strategy.energy_strategy import EnergyStrategy
 
 SECRET = "SECRET-TOKEN-123"
 
@@ -81,6 +82,72 @@ class TestFakeHA(utils.TestStrategy):
         self.assertEqual(self.ha.calls("switch/turn_off"), [{"entity_id": "switch.car"}])
         self.assertEqual(self.ha.state("switch.car"), "off")
         self.assertFalse(self.nodes["car"].isActivate())
+
+    # verifies SAF-F-002 (recovery after overload)
+    def test_device_is_reactivated_when_overload_is_over(self):
+        """Once the overload is gone and the device fits in the margin, it can be used again."""
+        self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))
+        self.ha.set_state("switch.car", "on")
+        self.ha.base_load = 5000
+        self.loop(30)
+        self.assertFalse(self.nodes["car"].isActivate())
+        self.ha.base_load = 300  # plenty of margin for the 2000 W car
+        self.loop(30)
+        self.assertTrue(self.nodes["car"].isActivate())
+
+    # verifies STR-F-001 (evaluation only when the schedule changes)
+    def test_strategy_is_not_reevaluated_every_cycle(self):
+        """A scheduled device (even running) doesn't trigger an evaluation at each cycle."""
+        self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))
+        # Strategies using EnergyStrategy.updateNetwork(): emhass, annealing
+        strategy = EnergyStrategy("offpeak", self.get_network())
+        with patch.object(strategy, "eval", wraps=strategy.eval) as evaluation:
+            self.set_nodes_values(["car"], scheduled_durations=[3600])
+            self.loop(30)  # offpeak strategy of the server switches the car on
+            self.assertEqual(self.ha.state("switch.car"), "on")
+            strategy.check(self._now)
+            self.assertEqual(evaluation.call_count, 1)
+            for _ in range(3):  # countdown while on is not a change
+                self.loop(30)
+                strategy.check(self._now)
+            self.assertEqual(evaluation.call_count, 1)
+            self.set_nodes_values(["car"], scheduled_durations=[7200])  # user extends it
+            self.loop(30)
+            strategy.check(self._now)
+            self.assertEqual(evaluation.call_count, 2)
+
+    # verifies STR-F-006 (a strategy only controls its own devices)
+    def test_emhass_without_plan_only_switches_off_its_devices(self):
+        """EMHASS with no plan switches off its devices, not those of other strategies."""
+        # pylint: disable=import-outside-toplevel
+        import pytz
+        from openhems.modules.energy_strategy.emhass_strategy import EmhassStrategy
+        self.ha.add_switch("heater", watts=1000)
+        nodes = [
+            {"id": "linky", "class": "PublicPowerGrid", "currentPower": "sensor.grid_power",
+             "maxPower": 6000, "minPower": 0, "marginPower": 1000,
+             "contract": {"class": "generic", "hoursRanges": ["22h-6h"],
+                          "defaultPrice": 0.1, "outRangePrice": 0.2}},
+            {"id": "car", "class": "switch", "currentPower": "sensor.car_power",
+             "maxPower": 2000, "isOn": "switch.car", "strategy": "emhass", "priority": 50},
+            {"id": "heater", "class": "switch", "currentPower": "sensor.heater_power",
+             "maxPower": 1000, "isOn": "switch.heater", "strategy": "offpeak", "priority": 40},
+        ]
+        self.init(self.conf(nodes=nodes), now=datetime(2025, 4, 10, 23, 0, 0))
+        self.ha.set_state("switch.car", "on")
+        self.ha.set_state("switch.heater", "on")
+        network = self.get_network()
+        # New cycle (values are cached by cycle) without running the other strategies.
+        self.app.server._cycleId += 1  # pylint: disable=protected-access
+        network.updateStates()
+        # Only apply() is tested: EMHASS (and its Home-Assistant) is not needed.
+        strategy = EmhassStrategy.__new__(EmhassStrategy)
+        EnergyStrategy.__init__(strategy, "emhass", network)
+        strategy._data = None  # pylint: disable=protected-access
+        strategy.timezone = pytz.utc
+        strategy.apply(30, self._now)
+        self.assertEqual(self.ha.calls("switch/turn_off"), [{"entity_id": "switch.car"}])
+        self.assertEqual(self.ha.state("switch.heater"), "on")
 
     # T-FAKEHA-5 verifies SAF-F-006 / HA-D-001 (unavailable)
     def test_unavailable_sensor_raises_updater_exception(self):

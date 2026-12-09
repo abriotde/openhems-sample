@@ -49,6 +49,7 @@ dependencies = [
 	'scipy',
 	'h5py',
 	'pulp',
+	'quart', # Imported by EMHASS (api_auth)
 	"streamlit>=1.57.0",
 	"streamlit-monaco-yaml>=0.2.0",
 	"pytest>=9.0.3",
@@ -57,6 +58,10 @@ dependencies = [
 	"matplotlib>=3.11.0",
 	"tk>=0.1.0",
 	"streamlit-timeline>=0.0.2",
+	"orjson>=3.13.0",
+	"aiofiles>=25.1.0",
+	"aiohttp>=3.14.5",
+	"cvxpy>=1.9.4",
 ]
 license = { file = "LICENSE", "expression" = "GPL-3.0-or-later" }
 # license = "GPL-3.0-or-later"

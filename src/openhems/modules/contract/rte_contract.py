@@ -236,9 +236,9 @@ class RTEHeuresCreusesContract(RTEContract):
 	@staticmethod
 	def fromdict(dictConf, configuration):
 		keys = (dictConf, configuration, "rteheurescreuses")
-		peakPrice = GenericContract.get("peakPrice", keys, "float")
-		offpeakPrice = GenericContract.get("offpeakPrice", keys, "float")
-		offpeakHoursRanges = GenericContract.get("offpeakHoursRanges", keys, "list")
+		peakPrice = GenericContract.get("peakprice", keys, "float")
+		offpeakPrice = GenericContract.get("offpeakprice", keys, "float")
+		offpeakHoursRanges = GenericContract.get("offpeakhoursranges", keys, "list")
 		return RTEHeuresCreusesContract(
 			offpeakHoursRanges, outRangePrice=peakPrice, defaultPrice=offpeakPrice
 		)
