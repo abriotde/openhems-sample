@@ -66,13 +66,23 @@
             },
             "path": {
               "type": "string",
-              "default": "",
-              "description": "Path of database data file"
+              "default": "openhems.sqlite3",
+              "description": "Path of database data file."
+            },
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Record power, prices and switching decisions."
             },
             "loopDelay": {
               "type": "integer",
               "default": 120,
-              "description": "Delay to snapshot."
+              "description": "Delay in seconds between two records of power and prices."
+            },
+            "retentionDays": {
+              "type": "integer",
+              "default": 365,
+              "description": "Days to keep power, prices and decisions (0 to keep all)."
             }
           },
         },

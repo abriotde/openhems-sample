@@ -65,3 +65,25 @@ class RecordDB:
     subtype: str        # ON/OFF
     step: int           # 2 : Count the number of on/off range recorded.
     value: float        # 2.35
+
+@dataclass(slots=True)
+class SampleDB:
+    """
+    Power of a node at a time. Exp : "mycar" consumes 1800 W, and is on.
+    """
+    id: Optional[int]
+    timestamp: datetime
+    node: str           # mycar
+    kind: str           # switch, publicpowergrid, solarpanel, battery...
+    power: Optional[float]   # W
+    is_on: Optional[bool]    # None for nodes which can't be switched
+
+@dataclass(slots=True)
+class PriceDB:
+    """
+    Price of electricity at a time (per kWh).
+    """
+    id: Optional[int]
+    timestamp: datetime
+    buy: Optional[float]
+    sell: Optional[float]

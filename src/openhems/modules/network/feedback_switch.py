@@ -357,12 +357,12 @@ class FeedbackSwitch(Switch):
 		if hasattr(self, '_model'):
 			del self._model
 
-	def switchOn(self, connect, register=None):
+	def switchOn(self, connect, register=None, reason=None):
 		"""
 		Switch on the device. Add a registration (to get devices caracteristics).
 		"""
 		self._model.switch(connect)
-		super().switchOn(connect, register)
+		super().switchOn(connect, register, reason)
 		return True
 
 	def check(self) -> bool:

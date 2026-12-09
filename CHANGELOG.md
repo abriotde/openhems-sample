@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+### Improvement
+* Core : History. Power of each node, electricity prices and switching decisions (who, when, why) are recorded in a SQLite database (see `server.db` in the configuration).
+
+### FIX
+* Core : Devices can stay disabled after an overload (re-activation test was reversed).
+* Core : The optimization of strategies (EMHASS, annealing) reran every cycle while a device was scheduled.
+* Core : Off-peak hours of 'generic' and 'rteheurescreuses' contracts were ignored (configuration key mismatch).
+* Core : EMHASS strategy switched off devices of other strategies when it had no plan.
+* Core : Failure of a Home-Assistant switch command (HTTP error) aborted the loop cycle.
+* Core : Home-Assistant token was written in logs.
+* Core : EMHASS strategy compatible with EMHASS 0.20 (async API, deferrable loads as runtime parameters).
+
 ## 0.3.6 - 2026-12-08
 ### FIX
 * IHM bugs : uncheck device don't crash

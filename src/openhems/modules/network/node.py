@@ -9,6 +9,7 @@ from typing import Final
 import threading
 from collections import OrderedDict # , deque
 from openhems.modules.util import CastUtililty, ConfigurationException
+from openhems.modules.persistence import EventDB, EventType
 from .feeder import Feeder
 
 CYCLE_HISTORY: Final[int] = 10 # Number of cycle we keep history
@@ -216,6 +217,8 @@ class OnNodeManager:
 				self._node.id, retValue)
 			self._wasOn = retValue
 			self._wasOnCycleId = self._node.network.getCycleId()
+			# pylint: disable=protected-access
+			self._node._recordSwitch(retValue, "State changed outside of OpenHEMS", "external")
 			if retValue:
 				self._node.network.server.registerDecrementTime(self._node, True)
 		return retValue
@@ -516,10 +519,28 @@ class Node:
 		retValue = self._isOn.getValue()
 		return retValue
 
-	def switchOn(self, connect:bool, register:bool=None) -> bool:
+	def _recordSwitch(self, connect:bool, reason:str=None, source:str=None):
+		"""
+		Record in history that the device has been switched on/off (Never raise).
+		"""
+		server = getattr(self.network, "server", None)
+		if server is None:
+			return
+		try:
+			if source is None:
+				source = server.getSource()
+			server.getBDServer().raise_event(EventDB(
+				None, server.getTime(), EventType.SWITCH_ON if connect else EventType.SWITCH_OFF,
+				self.id, f"SWITCH({'on' if connect else 'off'})", source, reason))
+		# pylint: disable=broad-exception-caught
+		except Exception as e: # History is useful but never vital.
+			logger.debug("Fail to record switch of '%s' : %s", self.id, e)
+
+	def switchOn(self, connect:bool, register:bool=None, reason:str=None) -> bool:
 		"""
 		May not work if it is impossible (No relay) or if it failed.
 
+		:param reason: Why we switch (Recorded in history, with the strategy who ask).
 		return bool: False if fail to switchOn/switchOff
 		"""
 		if self.isSwitchable() and self._isActivate:
@@ -531,7 +552,8 @@ class Node:
 					logger.warning("Cancel switch %s '%s' due to constraints : %s",
 						"on" if connect else "off", self.id, e.message)
 					return not connect
-			turningOn = connect and not self.isOn()
+			wasOn = self.isOn()
+			turningOn = connect and not wasOn
 			if turningOn:
 				self.network.getMarginPowerOn() # Compute it before the device is counted as on
 			ok = self.network.networkUpdater.switchOn(connect, self)
@@ -539,6 +561,8 @@ class Node:
 				self.network.reserveMarginPowerOn(self.getMaxPower())
 			if ok==connect:
 				self._isOn.switchOn(ok)
+				if turningOn or (not connect and wasOn):
+					self._recordSwitch(connect, reason)
 			if ok and register is not None:
 				self.network.server.registerDecrementTime(self, register)
 			return ok

@@ -37,6 +37,7 @@ class OpenHEMSServer:
 		self._allowSleep = allowSleep
 		self._inOverLoadMode = False # in over load mode, we have node deactivate for safety
 		self._now = None # Current timestamp: Can be fake on simulation/tests mode.
+		self._source = "openhems" # Who is acting: strategy id, "overload", "constraint"... (History)
 		# "Nodes" to call decrementTime() to manage their time/constraints
 		self.warningMessages = []
 		self._decrementTimeCallbacks = {}
@@ -44,6 +45,12 @@ class OpenHEMSServer:
 		self._db_server = OpenHEMSDBServer(network, mylogger, serverConf)
 		self._initDecrementTimeCallbacks()
 		self._initStrategies(mylogger, serverConf)
+
+	def getSource(self):
+		"""
+		Return who is acting now (strategy id, 'overload'...). Recorded with switching decisions.
+		"""
+		return self._source
 
 	def getBDServer(self):
 		"""
@@ -200,7 +207,7 @@ class OpenHEMSServer:
 			if marginPowerOn<0 and elem.isSwitchable() and elem.isOn():
 				power = elem.getCurrentPower()
 				self.logger.info("Switch off '%s' due to missing power margin.", elem.id)
-				if elem.switchOn(False):
+				if elem.switchOn(False, reason="Missing power margin"):
 					self.logger.error("DevicesDue2OverLoad: Fail switch off '%s'.", elem.id)
 				else:
 					marginPowerOn += power
@@ -249,13 +256,18 @@ class OpenHEMSServer:
 		self._cycleId += 1
 		self._now = now
 		# self.logger.debug("OpenHEMSServer.loop(%s)", now)
+		self._source = "openhems"
 		self.network.updateStates()
+		self._source = "overload"
 		self.check()
+		self._source = "constraint"
 		self.decrementTime(loopDelay)
 		time2wait = 86400
 		for strategy in self.strategies:
+			self._source = strategy.strategyId
 			t = strategy.updateNetwork(loopDelay, now)
 			time2wait = min(t, time2wait)
+		self._source = "openhems"
 		self._db_server.loop(now)
 		if self._allowSleep and time2wait > 0:
 			self.logger.info("Loop sleep(%d min)", round(time2wait/60))

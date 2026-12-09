@@ -2,15 +2,14 @@
 This  implement a 'DB server'.
 """
 import datetime
-import json
 import logging
+import sqlite3
+import tempfile
 from pathlib import Path
 from openhems.modules.persistence import (
-	SqliteRepository, NetworkSnapshot, EventDB, RecordDB
+	SqliteRepository, EventDB, RecordDB, SampleDB, PriceDB
 )
-from openhems.modules.util import (
-	json_default, ConfigurationManager
-)
+from openhems.modules.util import ConfigurationManager
 
 logger = logging.getLogger(__name__)
 
@@ -18,8 +17,14 @@ class OpenHEMSDBServer:
 	"""
 	This DB server do not run on its process but on core server one.
 	  Core server call loop() at each of his loops.
+
+	It stores in the database :
+	 - every 'server.db.loopDelay' seconds : power of each node, and electricity prices.
+	 - every loop : switching decisions (events) and the values recorded by Recorder.
+	A problem with the database never stops the core server : recording is disabled.
 	"""
 	_INSTANCE = None
+	DEFAULT_FILENAME = "openhems.sqlite3"
 	@staticmethod
 	def getInstance():
 		"""
@@ -27,28 +32,125 @@ class OpenHEMSDBServer:
 		"""
 		return OpenHEMSDBServer._INSTANCE
 
+	@staticmethod
+	def _getDbPath(serverConf: ConfigurationManager) -> str:
+		"""
+		Configured path, else a file next to the main configuration file.
+		"""
+		dbpath = serverConf.get("server.db.path", None)
+		if dbpath:
+			return str(dbpath)
+		mainConf = serverConf.getMainYamlConfFilepath()
+		if mainConf is not None:
+			return str(Path(mainConf).parent / OpenHEMSDBServer.DEFAULT_FILENAME)
+		return str(Path(tempfile.gettempdir()) / OpenHEMSDBServer.DEFAULT_FILENAME)
+
 	def __init__(self, network, mylogger, serverConf: ConfigurationManager):
 		self._network = network
-		dbpath = serverConf.get("server.db.path", None)
-		if dbpath is None:
-			dbpath = str(Path(__file__).parent[0]/"data/openhems_db.sqlite")
-		self._db = SqliteRepository(dbpath)
-		self._loop_delay = serverConf.get("server.db.loop_delay", "int", defaultValue=120)
-		self._now = None
 		self.logger = mylogger
+		self._db = None
+		self._is_on = bool(serverConf.get("server.db.enabled", "bool", defaultValue=True))
+		self._loop_delay = serverConf.get("server.db.loopDelay", "int", defaultValue=120)
+		retention = serverConf.get("server.db.retentionDays", "int", defaultValue=365)
+		self._retention = datetime.timedelta(days=retention) if retention>0 else None
+		self._now = None
+		self._lastPurge = None
 		self._cycle_id = 0
 		self._events = []
 		self._records = []
-		self._is_on = True
-		self._maxNbEvent = 100
+		if self._is_on:
+			dbpath = self._getDbPath(serverConf)
+			try:
+				self._db = SqliteRepository(dbpath)
+				self.logger.info("Record power, prices and decisions in '%s'.", dbpath)
+			except (sqlite3.Error, OSError) as e:
+				self.logger.error("Can't open database '%s' : history is not recorded. %s",
+					dbpath, e)
+				self._is_on = False
 		OpenHEMSDBServer._INSTANCE = self
-	
+
+	def getRepository(self):
+		"""
+		Return the repository (To read the history), None if recording is disabled.
+		"""
+		return self._db
+
+	def close(self):
+		"""
+		Flush and close the database.
+		"""
+		if self._db is not None:
+			try:
+				self._flush()
+				self._db.close()
+			except sqlite3.Error as e:
+				self.logger.error("Fail to close the database : %s", e)
+			self._db = None
+			self._is_on = False
+		if OpenHEMSDBServer._INSTANCE is self:
+			OpenHEMSDBServer._INSTANCE = None
+
+	def __del__(self):
+		# Avoid to leave a connection open (Tests create many servers).
+		if getattr(self, "_db", None) is not None:
+			try:
+				self._db.close()
+			except sqlite3.Error:
+				pass
+
+	def _flush(self):
+		"""
+		Save events and records waiting, and commit.
+		"""
+		events, self._events = self._events, []
+		records, self._records = self._records, []
+		for event in events:
+			self._db.save_event(event)
+		for record in records:
+			self._db.save_record(record)
+		self._db.commit()
+
+	def _sample(self, now):
+		"""
+		Save power of every nodes and prices.
+		"""
+		network = self._network
+		nodes = list(network.getAll("inout")) + list(network.getAll("out"))
+		for node in nodes:
+			try:
+				power = node.getCurrentPower()
+			# pylint: disable=broad-exception-caught
+			except Exception as e: # Invalid sensor value : Others nodes are still recorded.
+				self.logger.debug("DB : no power for '%s' : %s", node.id, e)
+				power = None
+			isOn = node.isOn() if node.isSwitchable() else None
+			self._db.save_sample(
+				SampleDB(None, now, node.id, type(node).__name__.lower(), power, isOn))
+		try:
+			buy = network.getPrice(attime=now)
+			sell = network.getSellPrice(attime=now)
+		# pylint: disable=broad-exception-caught
+		except Exception as e: # Prices come from contract (Internet for Tempo)
+			self.logger.debug("DB : no price : %s", e)
+			return
+		self._db.save_price(PriceDB(None, now, buy, sell))
+
+	def _purge(self, now):
+		"""
+		Remove old datas, at most once a day.
+		"""
+		if self._retention is None:
+			return
+		if self._lastPurge is None or now-self._lastPurge >= datetime.timedelta(days=1):
+			self._lastPurge = now
+			self._db.purge(now-self._retention)
+
 	def loop(self, now=None):
 		"""
-		This will save in DB a snapshot of network 
-		 and all events occured since last loop.
+		This will save in DB events and records occured since last loop,
+		 and, every loopDelay seconds, a sample of the network.
+		:return: True if the power/prices have been sampled.
 		"""
-		return True
 		self._cycle_id+=1
 		if not self._is_on:
 			self._events = []
@@ -56,35 +158,42 @@ class OpenHEMSDBServer:
 			return False
 		if now is None:
 			now = datetime.datetime.now()
-		if self._now is None:
-			loopDelay = 0
-		else:
-			loopDelay = now - self._now
-			loopDelay = loopDelay.total_seconds()
-			# print("loopDelay<self._loop_delay: ", loopDelay, self._loop_delay)
-			if loopDelay<self._loop_delay:
-				return False
-		self._now = now
-		network_json = json.dumps(self._network, default=json_default)
-		snapshot = NetworkSnapshot(self._cycle_id, now, network_json)
-		self._db.save_snapshot(snapshot)
-		for i, event in enumerate(self._events):
-			# event_db = EventDB(self._cycle_id*self._maxNbEvent+i, now, network_json, event.type, event.device.getNameId(), event.action, event.source)
-			self._db.save_event(event)
-		for record in self._records:
-			self._db.save_record(record)
-		self._db.commit()
-		return True
+		sampled = False
+		try:
+			if (self._now is None
+					or (now-self._now).total_seconds()>=self._loop_delay):
+				self._now = now
+				self._sample(now)
+				self._purge(now)
+				sampled = True
+			self._flush()
+		# pylint: disable=broad-exception-caught
+		except Exception as e: # History is useful but never vital.
+			self.logger.error("Fail to record history in database : %s", e)
+			self._events = []
+			self._records = []
+		return sampled
 
 	def enable(self, is_on:bool):
-		self._is_on = is_on
+		"""
+		Enable/disable recording (Only if the database is available).
+		"""
+		self._is_on = is_on and self._db is not None
 
 	def raise_event(self, event:EventDB):
-		self._events.append(event)
+		"""
+		Record a decision (it is saved at the end of the loop).
+		"""
+		if self._is_on:
+			self._events.append(event)
 		return True
 
 	def record(self, event:RecordDB):
-		self._records.append(event)
+		"""
+		Record a measure used to model a device (see Recorder).
+		"""
+		if self._is_on:
+			self._records.append(event)
 		return True
 
 class Recorder():
@@ -178,7 +287,7 @@ class Recorder():
 		self.connect()
 		if now is None:
 			now = datetime.datetime.now()
-		record = RecordDB(None, now, self.tablename, 
+		record = RecordDB(None, now, self.tablename or "recorder", 
 					self.deviceId, self.stepType, self._stepId, value)
 		self._records.append(record)
 		if self._server is not None: # To be stored by the DB server when it will be active.

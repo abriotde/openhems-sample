@@ -28,3 +28,4 @@ openhems.db
 tests/data/*.tmp.yaml
 .worktrees/
 .venv/
+*.sqlite3

@@ -77,7 +77,7 @@ class EnergyStrategy:
 					"Can't switch on '%s' due to deactivation for margin power security.",
 					node.id)
 				return False
-			if node.switchOn(True, register=True):
+			if node.switchOn(True, register=True, reason="Scheduled, power margin available"):
 				self.logger.info("Switch on '%s' successfully.", node.id)
 				return True
 			self.logger.warning("Fail switch on '%s'.", node.id)
@@ -98,7 +98,8 @@ class EnergyStrategy:
 				if not isScheduled or not doSwitchOn:
 					self.logger.info("Switch off '%s' due to %s.",
 						node.id, "elapsed time" if not isScheduled else "strategy")
-					if node.switchOn(False, register=False):
+					if node.switchOn(False, register=False,
+							reason="Scheduled time elapsed" if not isScheduled else "Strategy"):
 						self.logger.warning("Fail switch off '%s'.", node.id)
 						return True
 				else:

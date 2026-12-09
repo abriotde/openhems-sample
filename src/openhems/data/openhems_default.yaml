@@ -21,8 +21,10 @@ server:
   socketpath: /tmp/openhems.sock
   db:
     type: "sqlite"
-    path: ""
-    loopDelay: 120
+    path: "openhems.sqlite3"
+    enabled: true # Record power, prices and switching decisions
+    loopDelay: 120 # Seconds between two records of power and prices
+    retentionDays: 365 # Older power, prices and decisions are deleted (0 : keep all)
 network:
   nodes: [] # List the source of electric power / stockage
 # - class=publicpowergrid: currentPower, maxPower, minPower, powerMargin

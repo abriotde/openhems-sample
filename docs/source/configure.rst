@@ -103,6 +103,13 @@ This informations are very technical. Let it empty if you don't know what to set
 
 * *loopDelay* : Interval beetween 2 OpenHEMS loop in seconds. Less is better for reaction, but use more power.
 
+* *db* : History of OpenHEMS, recorded in a SQLite database (tables `sample` for the power of each node, `price` for the electricity prices, `event` for the switching decisions with the strategy who asked and why):
+
+  * *enabled* : `true` by default. If the database can't be opened, OpenHEMS logs an error and runs without history.
+  * *path* : Database file. By default `openhems.sqlite3` next to the main configuration file (Use a persistent folder with Docker).
+  * *loopDelay* : Seconds between two records of power and prices (120 by default). Decisions are recorded as they happen.
+  * *retentionDays* : Older power, prices and decisions are deleted (365 by default, 0 to keep all).
+
 * *network* : Should be `homeassistant` as it is the only available untill now. There is to `fake` but it's for very special purposes.
 
 * *strategies* : This is a very important choice as it will the way we choice to consume power.Availables are:
