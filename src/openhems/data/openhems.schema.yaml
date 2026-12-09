@@ -83,6 +83,11 @@
               "type": "integer",
               "default": 365,
               "description": "Days to keep power, prices and decisions (0 to keep all)."
+            },
+            "maxSizeMB": {
+              "type": "integer",
+              "default": 200,
+              "description": "Maximum size of the database in MB: the oldest history is deleted over it (0 for no limit)."
             }
           },
         },

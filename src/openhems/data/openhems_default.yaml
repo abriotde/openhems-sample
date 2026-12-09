@@ -25,6 +25,7 @@ server:
     enabled: true # Record power, prices and switching decisions
     loopDelay: 120 # Seconds between two records of power and prices
     retentionDays: 365 # Older power, prices and decisions are deleted (0 : keep all)
+    maxSizeMB: 200 # When the database is bigger, the oldest history is deleted (0 : no limit)
 network:
   nodes: [] # List the source of electric power / stockage
 # - class=publicpowergrid: currentPower, maxPower, minPower, powerMargin

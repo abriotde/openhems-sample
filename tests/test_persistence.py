@@ -91,6 +91,50 @@ class TestRepository(unittest.TestCase):
             second.close()
 
 
+class TestRollingHistory(unittest.TestCase):
+    """The history is rolling : the database can't grow indefinitely."""
+
+    @staticmethod
+    def fill(repo, days, start=datetime(2025, 1, 1), step=600):
+        """Save a sample (and a record) every 'step' seconds for 'days' days."""
+        for i in range(days * 86400 // step):
+            t = start + timedelta(seconds=i * step)
+            for node in ("a", "b", "c"):
+                repo.save_sample(SampleDB(None, t, node, "switch", 1234.5, True))
+            repo.save_record(RecordDB(None, t, "FeedbackSwitch", "pump", "ON", 1, 12.0))
+        repo.commit()
+
+    def test_purge_also_cleans_records_and_gives_space_back(self):
+        """Deleting old history shrinks the file (SQLite doesn't do it by itself)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "db.sqlite3"
+            repo = SqliteRepository(str(path))
+            self.fill(repo, days=10)
+            full = path.stat().st_size
+            repo.purge(datetime(2025, 1, 10))
+            self.assertLess(path.stat().st_size, full / 2)  # 1 day kept of 10
+            self.assertEqual(min(s.timestamp for s in repo.get_samples()), datetime(2025, 1, 10))
+            records = list(repo.get_records("FeedbackSwitch", "pump", "ON"))
+            self.assertEqual(min(r.timestamp for r in records), datetime(2025, 1, 10))
+            repo.close()
+
+    def test_purge_to_size_keeps_the_newest(self):
+        """Over the size limit, the oldest history is deleted, never the newest."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "db.sqlite3"
+            repo = SqliteRepository(str(path))
+            self.fill(repo, days=10)
+            limit = repo.size() // 3
+            self.assertGreater(repo.purge_to_size(limit), 0)
+            self.assertLessEqual(repo.size(), limit)
+            self.assertLessEqual(path.stat().st_size, limit * 1.2)
+            times = [s.timestamp for s in repo.get_samples(node="a")]
+            self.assertEqual(max(times), datetime(2025, 1, 10, 23, 50))  # last one
+            self.assertGreater(min(times), datetime(2025, 1, 1))
+            self.assertEqual(repo.purge_to_size(limit), 0)  # Nothing more to do
+            repo.close()
+
+
 class TestHistory(utils.TestStrategy):
     """Core + fake Home-Assistant: what is recorded while OpenHEMS runs."""
 
@@ -114,6 +158,15 @@ class TestHistory(utils.TestStrategy):
             conf["server"]["db"] = db
             path.write_text(yaml.safe_dump(conf), encoding="utf-8")
         return path
+
+    def test_database_path(self):
+        """Default and relative paths are relative to the configuration file, not to '.'."""
+        for db in ({}, {"path": "sub-openhems.sqlite3"}, {"path": "openhems.sqlite3"}):
+            with self.subTest(db=db):
+                self.init(self.conf(**db), now=NIGHT)
+                name = db.get("path", "openhems.sqlite3")
+                self.assertTrue((Path(self._tmp) / name).exists())
+                self.app.server.getBDServer().close()
 
     def repo(self):
         """The repository used by the server."""
@@ -180,6 +233,38 @@ class TestHistory(utils.TestStrategy):
         events = self.repo().get_events(device="car")
         self.assertEqual([(e.type, e.source) for e in events],
             [(EventType.SWITCH_ON, "external")])
+
+    def test_retention(self):
+        """Server purges history older than retentionDays, about once a day."""
+        self.init(self.conf(loopDelay=30, retentionDays=2), now=NIGHT)
+        self.loop(30)
+        old = len(self.repo().get_samples())
+        self.assertGreater(old, 0)
+        self.loop(now=NIGHT+timedelta(days=1))  # Less than the retention : all is kept
+        self.assertEqual(self.repo().get_samples(end=NIGHT+timedelta(seconds=30))[0].timestamp, NIGHT)
+        self.loop(now=NIGHT+timedelta(days=3))  # Older than 2 days are deleted
+        samples = self.repo().get_samples(node="car")
+        self.assertEqual([s.timestamp for s in samples],
+            [NIGHT+timedelta(days=1), NIGHT+timedelta(days=3)])
+        self.assertEqual(len(self.repo().get_prices()), 2)
+
+    def test_max_size(self):
+        """Over maxSizeMB the server deletes the oldest history."""
+        self.init(self.conf(loopDelay=30), now=NIGHT)
+        repo = self.repo()
+        for i in range(6000):  # 2 days of history, saved at once
+            repo.save_sample(SampleDB(
+                None, NIGHT - timedelta(seconds=30*i), "car", "switch", 1800.0, True))
+        repo.commit()
+        full = repo.size()
+        self.app.server.getBDServer()._maxSize = full // 2  # pylint: disable=protected-access
+        with self.assertLogs(level="WARNING") as logs:
+            self.loop(now=NIGHT+timedelta(days=1))
+        self.assertIn("server.db.maxSizeMB", "\n".join(logs.output))
+        self.assertLessEqual(repo.size(), full // 2)
+        samples = repo.get_samples(node="car")
+        self.assertEqual(samples[-1].timestamp, NIGHT+timedelta(days=1))  # newest kept
+        self.assertGreater(samples[0].timestamp, NIGHT - timedelta(seconds=30*6000))
 
     def test_disabled(self):
         """enabled: false => nothing is recorded, nothing is created."""

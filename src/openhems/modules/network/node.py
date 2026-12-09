@@ -71,6 +71,16 @@ class ApplianceConstraints():
 		"""
 		self.node = node
 
+	def _order(self, on:bool, reason:str):
+		"""
+		Order the node to switch on/off, now (Safety), through the arbiter.
+		"""
+		network = self.node.network
+		if network is not None and getattr(network, "arbiter", None) is not None:
+			network.arbiter.force(self.node, on, "constraint", reason)
+		else:
+			self.node.switchOn(on, reason=reason)
+
 	def check(self, time:int) -> bool:
 		"""
 		:return: max power of the appliance
@@ -88,14 +98,14 @@ class ApplianceConstraints():
 				self._checkMinPower(currentPower, time)
 				if self.maxPower is not None and currentPower>self.maxPower:
 					message += f"Offending maxPower ({self.maxPower}) < currentPower ({currentPower})"
-					self.node.switchOn(False)
+					self._order(False, "Offending maxPower")
 					raise ConstraintsException(message, ConstraintsType.MAX_POWER)
 		if self._isOn:
 			# logger.debug("Check duration constraints for node %s witch is on", self.node.name)
 			if self.durationConstraint.maxOn is not None and self._duration>self.durationConstraint.maxOn:
 				message += ("Offending maxDurationOn "
 					f"({self.durationConstraint.maxOn}) < currentDuration ({self._duration})")
-				self.node.switchOn(False)
+				self._order(False, "Offending maxDurationOn")
 				raise ConstraintsException(message, ConstraintsType.MAX_DURATION_ON)
 		else:
 			# logger.debug("Check duration constraints for node %s witch is off", self.node.name)
@@ -103,7 +113,7 @@ class ApplianceConstraints():
 			if self.durationConstraint.maxOff is not None and self._duration>self.durationConstraint.maxOff:
 				message += ("Offending maxDurationOff "
 					f"({self.durationConstraint.maxOff}) < currentDuration ({self._duration})")
-				self.node.switchOn(True)
+				self._order(True, "Offending maxDurationOff")
 				raise ConstraintsException(message, ConstraintsType.MAX_DURATION_OFF)
 		return True
 

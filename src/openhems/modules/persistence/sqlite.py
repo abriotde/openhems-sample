@@ -68,6 +68,8 @@ class SqliteRepository(Repository):
         self.connection: sqlite3.Connection = sqlite3.connect(
             filename, check_same_thread=False)
         self.connection.row_factory = sqlite3.Row
+        # Only effective on a new database : freed pages can then be given back to the disk.
+        self.connection.execute("PRAGMA auto_vacuum=INCREMENTAL")
         migrate(self.connection)
 
     def close(self):
@@ -157,12 +159,55 @@ class SqliteRepository(Repository):
                 (type, device, subtype))
         return SqliteIterator(cursor, RecordDB)
 
+    HISTORY_TABLES = ("sample", "price", "event", "record")
+
     def purge(self, before):
         limit = _ts(before)
         with self._lock:
-            for table in ("sample", "price", "event"):
+            for table in self.HISTORY_TABLES:
                 self.connection.execute(f"DELETE FROM {table} WHERE timestamp<?", (limit,))
             self.connection.commit()
+            self._release_space()
+
+    def _release_space(self):
+        """
+        Give freed pages back to the disk (the file would never shrink otherwise).
+        """
+        # The pages are freed while we read the result.
+        self.connection.execute("PRAGMA incremental_vacuum").fetchall()
+        self.connection.commit()
+
+    def size(self):
+        """
+        Size in bytes of the datas stored (without free pages).
+        """
+        with self._lock:
+            pageSize = self.connection.execute("PRAGMA page_size").fetchone()[0]
+            pages = self.connection.execute("PRAGMA page_count").fetchone()[0]
+            free = self.connection.execute("PRAGMA freelist_count").fetchone()[0]
+        return pageSize * (pages - free)
+
+    def purge_to_size(self, max_bytes, fraction=0.1):
+        """
+        While the database is bigger than max_bytes, delete the oldest 'fraction'
+        (of the time covered) of the history.
+        :return: Number of rounds of deletion done.
+        """
+        rounds = 0
+        while self.size() > max_bytes and rounds < 50:
+            with self._lock:
+                row = self.connection.execute(
+                    "SELECT MIN(timestamp), MAX(timestamp) FROM sample").fetchone()
+                if row[0] is None: # No more samples : the rest is small, can't do better.
+                    break
+                cutoff = row[0] + max(1, int((row[1] - row[0]) * fraction))
+                for table in self.HISTORY_TABLES:
+                    self.connection.execute(
+                        f"DELETE FROM {table} WHERE timestamp<?", (cutoff,))
+                self.connection.commit()
+                self._release_space()
+            rounds += 1
+        return rounds
 
     def save_forecast(self, forecast):
         with self._lock:

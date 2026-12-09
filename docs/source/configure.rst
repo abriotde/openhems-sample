@@ -109,10 +109,11 @@ This informations are very technical. Let it empty if you don't know what to set
   * *path* : Database file. By default `openhems.sqlite3` next to the main configuration file (Use a persistent folder with Docker).
   * *loopDelay* : Seconds between two records of power and prices (120 by default). Decisions are recorded as they happen.
   * *retentionDays* : Older power, prices and decisions are deleted (365 by default, 0 to keep all).
+  * *maxSizeMB* : Maximum size of the database (200 by default, 0 for no limit). Over it, the oldest history is deleted, so the history is a rolling one and never fills the disk. As a guide, 6 nodes recorded every 2 minutes need about 110 MB per year.
 
 * *network* : Should be `homeassistant` as it is the only available untill now. There is to `fake` but it's for very special purposes.
 
-* *strategies* : This is a very important choice as it will the way we choice to consume power.Availables are:
+* *strategies* : This is a very important choice as it will the way we choice to consume power. The order matters: when two strategies disagree about the same device, the first one wins (The arbiter then switches devices by priority, within the power margin). Availables are:
 
 
 Strategies

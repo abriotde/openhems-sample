@@ -35,14 +35,19 @@ class OpenHEMSDBServer:
 	@staticmethod
 	def _getDbPath(serverConf: ConfigurationManager) -> str:
 		"""
-		Configured path, else a file next to the main configuration file.
+		Configured path (a relative path is relative to the main configuration file folder,
+		 not to the current directory), else a file next to the main configuration file.
 		"""
 		dbpath = serverConf.get("server.db.path", None)
-		if dbpath:
-			return str(dbpath)
 		mainConf = serverConf.getMainYamlConfFilepath()
-		if mainConf is not None:
-			return str(Path(mainConf).parent / OpenHEMSDBServer.DEFAULT_FILENAME)
+		baseDir = Path(mainConf).parent if mainConf is not None else None
+		if dbpath:
+			dbpath = Path(dbpath).expanduser()
+			if not dbpath.is_absolute() and baseDir is not None:
+				dbpath = baseDir / dbpath
+			return str(dbpath)
+		if baseDir is not None:
+			return str(baseDir / OpenHEMSDBServer.DEFAULT_FILENAME)
 		return str(Path(tempfile.gettempdir()) / OpenHEMSDBServer.DEFAULT_FILENAME)
 
 	def __init__(self, network, mylogger, serverConf: ConfigurationManager):
@@ -53,6 +58,8 @@ class OpenHEMSDBServer:
 		self._loop_delay = serverConf.get("server.db.loopDelay", "int", defaultValue=120)
 		retention = serverConf.get("server.db.retentionDays", "int", defaultValue=365)
 		self._retention = datetime.timedelta(days=retention) if retention>0 else None
+		maxSize = serverConf.get("server.db.maxSizeMB", "int", defaultValue=200)
+		self._maxSize = maxSize*1024*1024 if maxSize>0 else None
 		self._now = None
 		self._lastPurge = None
 		self._cycle_id = 0
@@ -137,13 +144,20 @@ class OpenHEMSDBServer:
 
 	def _purge(self, now):
 		"""
-		Remove old datas, at most once a day.
+		Keep the history rolling, at most once a day (and at start):
+		 remove datas older than 'retentionDays', then the oldest ones
+		 until the database is under 'maxSizeMB'.
 		"""
-		if self._retention is None:
+		if self._lastPurge is not None and now-self._lastPurge < datetime.timedelta(days=1):
 			return
-		if self._lastPurge is None or now-self._lastPurge >= datetime.timedelta(days=1):
-			self._lastPurge = now
+		self._lastPurge = now
+		if self._retention is not None:
 			self._db.purge(now-self._retention)
+		if self._maxSize is not None and self._db.size()>self._maxSize:
+			self.logger.warning(
+				"History is bigger than %d MB (server.db.maxSizeMB) : delete the oldest.",
+				self._maxSize//(1024*1024))
+			self._db.purge_to_size(self._maxSize)
 
 	def loop(self, now=None):
 		"""

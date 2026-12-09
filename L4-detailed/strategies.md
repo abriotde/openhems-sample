@@ -16,6 +16,8 @@ refines: [STR-F-001, STR-F-002, STR-F-003, STR-F-004, STR-F-005, STR-F-006, STR-
 
 Strategy = (id, network, eval frequency in minutes, default 60). `updateNetwork(dt, now)` = `check(now)` then `apply(dt, now)`; the return value is the number of seconds the core may sleep (used only if sleeping is enabled, which it is not in `run()`). `check`: rebuild the *deferrables* (scheduled nodes of this strategy); if the set or any duration changed, or `now > nextEvalDate`, call `eval()` and set `nextEvalDate = wall-clock now + frequency`.
 
+**Since the arbiter (ARC-C-016), strategies never call `Node.switchOn`: `switchSchedulable`, `switchOffAll`, `switchOnMax`... send requests to the arbiter, which executes them at the end of the cycle (conflicts, priority, margin). The return values below are therefore *optimistic*: "the request is accepted", checked with `Arbiter.canSwitchOn` (activation, margin shared with devices of higher priority already requested). `switchOffAll` and the switch-offs/ons of `switchoff` are persistent requests (retried until done).**
+
 `switchSchedulable(node, doSwitchOn)` → True iff node is on afterwards:
 ```
 if not node.switchable: debug; return False

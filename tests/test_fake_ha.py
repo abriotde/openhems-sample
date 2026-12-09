@@ -145,7 +145,8 @@ class TestFakeHA(utils.TestStrategy):
         EnergyStrategy.__init__(strategy, "emhass", network)
         strategy._data = None  # pylint: disable=protected-access
         strategy.timezone = pytz.utc
-        strategy.apply(30, self._now)
+        strategy.apply(30, self._now)  # The strategy only asks,
+        network.arbiter.apply()  # the arbiter switches.
         self.assertEqual(self.ha.calls("switch/turn_off"), [{"entity_id": "switch.car"}])
         self.assertEqual(self.ha.state("switch.heater"), "on")
 

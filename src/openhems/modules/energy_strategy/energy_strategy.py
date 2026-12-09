@@ -61,36 +61,38 @@ class EnergyStrategy:
 		"""
 		return self.network.getNodesForStrategy(self.strategyId)
 
+	def request(self, node, on:bool, reason:str=None, *, register:bool=None, persistent:bool=False):
+		"""
+		Ask the arbiter to switch on/off a node. The strategy never switches devices itself:
+		 the arbiter decides at the end of the cycle (priority, power margin, constraints,
+		 other strategies...).
+		:param persistent: The arbiter retries each cycle until it is done
+		 (Use it if you will not ask again, like at the end of a period).
+		"""
+		return self.network.arbiter.submit(node, on, self.strategyId, reason,
+			register=register, persistent=persistent)
+
 	def _switchSchedulableWitchIsOff(self, node, doSwitchOn):
 		"""
 		Like switchSchedulable() but for node off and switchable
 		"""
 		if doSwitchOn and node.isScheduled():
-			marginPower = node.network.getMarginPowerOn()
-			if node.getMaxPower()>marginPower:
-				self.logger.info(
-					"Not enough power margin (%d) to switch on '%s' witch need %d Kw.",
-					marginPower, node.id, node.getMaxPower())
+			accepted, why = self.network.arbiter.canSwitchOn(node)
+			if not accepted:
+				self.logger.info(why)
 				return False
-			if not node.isActivate():
-				self.logger.info(
-					"Can't switch on '%s' due to deactivation for margin power security.",
-					node.id)
-				return False
-			if node.switchOn(True, register=True, reason="Scheduled, power margin available"):
-				self.logger.info("Switch on '%s' successfully.", node.id)
-				return True
-			self.logger.warning("Fail switch on '%s'.", node.id)
-		else:
-			self.logger.debug("Node '%s' is off.",
-				node.id)
+			self.logger.info("Ask to switch on '%s'.", node.id)
+			return self.request(node, True, "Scheduled, power margin available", register=True)
+		self.logger.debug("Node '%s' is off.", node.id)
 		return False
 
-	def switchSchedulable(self, node, doSwitchOn):
+	def switchSchedulable(self, node, doSwitchOn, persistent:bool=False):
 		"""
+		Ask to switch on or off a node, according to its schedule.
 		param node: Node to switch on
 		param doSwitchOn: Set if we want to switch on or off
-		return: True if node is on
+		param persistent: Retry each cycle until it is switched off.
+		return: True if node is on (or asked to be switched on)
 		"""
 		if node.isSwitchable():
 			if node.isOn():
@@ -98,10 +100,9 @@ class EnergyStrategy:
 				if not isScheduled or not doSwitchOn:
 					self.logger.info("Switch off '%s' due to %s.",
 						node.id, "elapsed time" if not isScheduled else "strategy")
-					if node.switchOn(False, register=False,
-							reason="Scheduled time elapsed" if not isScheduled else "Strategy"):
-						self.logger.warning("Fail switch off '%s'.", node.id)
-						return True
+					self.request(node, False,
+						"Scheduled time elapsed" if not isScheduled else "Strategy",
+						register=False, persistent=persistent)
 				else:
 					self.logger.debug("Node %s isOn for %s more seconds", \
 						node.id, node.getSchedule().duration)
@@ -122,7 +123,7 @@ class EnergyStrategy:
 			# self.logger.debug("Switch off '%s'", elem.id)
 			mytype = type(elem)
 			if mytype is Switch:
-				if elem.isSwitchable() and self.switchSchedulable(elem, False):
+				if elem.isSwitchable() and self.switchSchedulable(elem, False, persistent=True):
 					self.logger.warning("Fail to switch off '%s'",elem.id)
 					ok = False
 			elif mytype is FeedbackSwitch:

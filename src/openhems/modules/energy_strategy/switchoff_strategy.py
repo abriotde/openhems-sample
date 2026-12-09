@@ -64,10 +64,9 @@ class SwitchoffStrategy(EnergyStrategy):
 			isOnStr = "on" if isOn else "off"
 			if doSwitchOn ^ isOn: # If we need to toogle switch (isOn!=doSwitchOn)
 				switchStr = "on" if doSwitchOn else "off"
-				if node.switchOn(doSwitchOn, reason="Start/end of period"):
-					self.logger.warning("Fail switch %s '%s'.", switchStr, node.id)
-					return False
-				self.logger.info("Switch %s '%s' successfully", switchStr, node.id)
+				# Persistent : the arbiter retries until done (constraints, failure...).
+				self.request(node, doSwitchOn, "Start/end of period", persistent=True)
+				self.logger.info("Ask to switch %s '%s'", switchStr, node.id)
 			else:
 				self.logger.debug("Let node '%s' %s", node.id, isOnStr)
 		else:

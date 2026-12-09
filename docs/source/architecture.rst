@@ -78,11 +78,22 @@ A `Strategy` is responsible for making decisions.
 
 It receives a fully updated Network and determines which devices should start or stop.
 
-A Strategy never communicates directly with Home Assistant.
+A Strategy never communicates directly with Home Assistant, and it never switches a device itself.
 
-Instead, it modifies the Network or produces an action plan that will later be applied.
+Instead, it sends *requests* ("switch on the car, because it is off-peak") to the `Arbiter`.
 
 This separation makes it possible to implement multiple optimization algorithms while keeping the rest of the application unchanged.
+
+Arbiter
+```
+
+The `Arbiter` is the only component which gives orders to devices. At the end of each cycle, once every strategy has been called, it decides what is really done:
+
+* If strategies disagree about the same device, the strategy listed first in `server.strategies` wins.
+* Devices are switched on by priority, as long as they are active and fit in the power margin. Each device switched on consumes the margin available for the next ones, whatever the strategy asked it.
+* A request which can't be done now (for example because of a ``minDurationOn`` constraint) is retried at each cycle if the strategy marked it *persistent*, as when switching everything off at the end of the off-peak period.
+
+Safety does not wait for the end of the cycle: over-load protection, device constraints and feedback regulation give their orders immediately through the arbiter.
 
 ## Execution Loop
 

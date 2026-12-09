@@ -35,7 +35,6 @@ class OpenHEMSServer:
 		self.strategies = []
 		self._cycleId = -1 # used for cache (if loopNb didn't move, get from cache)
 		self._allowSleep = allowSleep
-		self._inOverLoadMode = False # in over load mode, we have node deactivate for safety
 		self._now = None # Current timestamp: Can be fake on simulation/tests mode.
 		self._source = "openhems" # Who is acting: strategy id, "overload", "constraint"... (History)
 		# "Nodes" to call decrementTime() to manage their time/constraints
@@ -45,6 +44,14 @@ class OpenHEMSServer:
 		self._db_server = OpenHEMSDBServer(network, mylogger, serverConf)
 		self._initDecrementTimeCallbacks()
 		self._initStrategies(mylogger, serverConf)
+		# First strategies of the configuration have precedence when sources disagree.
+		self.network.arbiter.setPrecedence([strategy.strategyId for strategy in self.strategies])
+
+	def setSource(self, source):
+		"""
+		Set who is acting now (The arbiter does it while it executes a request).
+		"""
+		self._source = source
 
 	def getSource(self):
 		"""
@@ -194,51 +201,12 @@ class OpenHEMSServer:
 					f"Constraint error: {e.message}"
 				)
 
-	def _disableDevicesDue2OverLoad(self,marginPowerOn):
-		"""
-		Disable devices due to over-load.
-		This is called by the network when margin power is negative.
-		"""
-		elems = self.network.getAll("switch")
-		elems.sort( # start from the less priority
-			key=lambda x:x.getPriority()
-		)
-		for elem in elems:
-			if marginPowerOn<0 and elem.isSwitchable() and elem.isOn():
-				power = elem.getCurrentPower()
-				self.logger.info("Switch off '%s' due to missing power margin.", elem.id)
-				if elem.switchOn(False, reason="Missing power margin"):
-					self.logger.error("DevicesDue2OverLoad: Fail switch off '%s'.", elem.id)
-				else:
-					marginPowerOn += power
-					elem.setActivate(False)
-					self._inOverLoadMode = True
-
 	def check(self):
 		""""
 		For safety, Avoid over-load, check margin power.
-		If margin power is used, we switch off devices
+		If margin power is used, we switch off devices (see Arbiter.checkOverload())
 		"""
-		marginPowerOn = self.network.getMarginPowerOn()
-		self.logger.debug("Security margin power:%s",marginPowerOn)
-		if marginPowerOn<0: # Need to switch off (deactivate) some nodes
-			self.logger.warning(
-				"Margin power On is negativ (%f): Need to sitch off devices.",
-				marginPowerOn)
-			self._disableDevicesDue2OverLoad(marginPowerOn)
-		elif self._inOverLoadMode and marginPowerOn>0: # Try to re-activate nodes
-			inOverLoadMode = False
-			# start from the bigest priority (default order)
-			elems = self.network.getAll("switch")
-			for elem in elems:
-				if not elem.isActivate():
-					if elem.getMaxPower()<=marginPowerOn: # re-activate the node
-						elem.setActivate(True)
-						# Do just one at each loop for safety
-						return marginPowerOn
-					inOverLoadMode = True
-			self._inOverLoadMode = inOverLoadMode
-		return marginPowerOn
+		return self.network.arbiter.checkOverload()
 
 
 	def loop(self, now=None):
@@ -267,6 +235,9 @@ class OpenHEMSServer:
 			self._source = strategy.strategyId
 			t = strategy.updateNetwork(loopDelay, now)
 			time2wait = min(t, time2wait)
+		# Strategies only asked : the arbiter decides what is done.
+		self._source = "arbiter"
+		self.network.arbiter.apply()
 		self._source = "openhems"
 		self._db_server.loop(now)
 		if self._allowSleep and time2wait > 0:

@@ -51,5 +51,17 @@ class Repository(ABC):
         """
         ...
 
+    def size(self) -> int:
+        """
+        Size in bytes of the stored datas.
+        """
+        ...
+
+    def purge_to_size(self, max_bytes, fraction=0.1) -> int:
+        """
+        Delete oldest history until the size is under max_bytes.
+        """
+        ...
+
     def close(self) -> None:
         ...

@@ -2,7 +2,8 @@
 
 ## Unreleased
 ### Improvement
-* Core : History. Power of each node, electricity prices and switching decisions (who, when, why) are recorded in a SQLite database (see `server.db` in the configuration).
+* Core : Arbiter. Strategies only send requests ; the arbiter is the only one which gives orders to devices. At the end of each cycle it resolves conflicts between strategies (the first of `server.strategies` wins), switches on by device priority within the power margin whatever the strategy, and retries persistent requests (like the end of off-peak period) until constraints allow them. Safety (over-load, constraints, feedback regulation) stays immediate, through the arbiter.
+* Core : History. Power of each node, electricity prices and switching decisions (who, when, why) are recorded in a SQLite database (see `server.db` in the configuration). The history is rolling: older than `retentionDays` or over `maxSizeMB` is deleted.
 
 ### FIX
 * Core : Devices can stay disabled after an overload (re-activation test was reversed).
