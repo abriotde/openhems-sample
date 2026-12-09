@@ -89,6 +89,23 @@ Current behaviour: the first positive coefficient raises `IndexError` (`_coefs` 
 
 Params (all numeric, defaults in config): `freq` (minutes), `initial_temp`, `min_temp`, `cooling_factor`, `max_iteration_number` (`max_no_improve` unused). `eval()` gathers grid consumption, solar production, mean battery level, buy/sell/off-peak prices and runs the optimisation algorithm (algorithm id hard-wired to GENETIC) over the strategy's nodes, keeping best solution. `apply()` switches each node on iff its requested power > 0 (`switchSchedulable`), and calls `setControlledPower` for nodes with controllable power (none exist today).
 
+## planner (STR-D-007) — NEW (cost-based, see `modules/planner`)
+
+Params: `freq` (min, 15), `slot` (min, 30), `horizonHours` (24), `startPenalty` (0.001), `historyDays` (7). Needs: scheduled `Switch` nodes (`FeedbackSwitch` are ignored), `remaining duration`, `timeout` (deadline; a past one means "as soon as possible"), `maxPower`, priority, `constraints.minDurationOn`.
+```
+eval() (first check, schedule change, or every freq):
+  slots   := clock-aligned slots over the horizon, priced at their middle (buy = contract price, sell = contract sell price; a failing price keeps the last known)
+  solar   := history mean at that time of day (0 without history); base := history mean of (grid + solar - devices), else the live value
+  limit   := grid maxPower - grid marginPower
+  for need by priority desc: capacity[i] = limit - base[i] + solar[i] (minus devices already planned)
+     allowed(i) = at least half of the slot left, slot.end <= deadline, capacity >= need.power
+     cost(i)    = (min(P,surplus)*sell + (P-min(P,surplus))*buy) * P/1000 * slot hours   (+ i*1e-9: sooner when equal)
+     choose ceil(duration/slot) slots minimizing cost, by dynamic programming, where each run has >= minDurationOn slots and a start costs startPenalty (not for a running device at the first slot)
+     not enough allowed slots => all of them, and the missing seconds are logged (shortfall)
+apply(): for each node: switchSchedulable(node, plan.isOn(node, now))   # requests to the arbiter
+```
+The planning is recorded in `optimization_run` (strategy, duration, estimated cost).
+
 ## emhass (STR-D-006) — OBSERVED
 
 Params `freq` (minutes) and the EMHASS options in defaults. `eval()`: if there are deferrables, `adapter.performOptim()` → table indexed by timestamp with column `P_deferrable<i>` per deferrable (i = index in the deferrable order), else no plan. `apply(dt, now)` (now localised to `localization.timeZone`):

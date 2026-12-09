@@ -43,7 +43,7 @@ class SimulatedAnnealingStrategy(EnergyStrategy):
 		freq = configurationAnnealing.get("freq")
 		self.evalFrequence = timedelta(minutes=freq)
 		self.data = None
-		self.nextEvalDate = datetime.now() - self.evalFrequence
+		self.nextEvalDate = None
 		self._bestSolution = None
 		self._bestGoal = None
 		self._totalPower = None

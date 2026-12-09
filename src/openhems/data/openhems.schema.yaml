@@ -122,7 +122,7 @@
             "properties": {
               "class": {
                 "type": "string",
-                "enum": ["offpeak", "emhass", "annealing", "switchoff"],
+                "enum": ["offpeak", "emhass", "annealing", "switchoff", "planner"],
                 "description": "Strategy class name (ex: offpeak, self_consumption)"
               },
               "id": {

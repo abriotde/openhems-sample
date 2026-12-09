@@ -110,13 +110,4 @@ Devices can stay disabled after an overload (src/openhems/server.py:213). A devi
 EMHASS can switch off other strategies' devices (src/openhems/modules/energy_strategy/emhass_strategy.py:122). With no plan, it calls network.switchOffAll().
 The optimization reruns every cycle while anything is scheduled (src/openhems/modules/energy_strategy/energy_strategy.py:164). self.deferables is emptied before the comparison, so everything always looks new.
 
-1. Fix these first
-I found these by reading the code; I haven't run tests to confirm them.
-* Done: Devices can stay disabled after an overload (src/openhems/server.py:213). A device is re-enabled only if its maximum power is larger than the margin, so the test looks reversed.
-* Done: EMHASS can switch off other strategies' devices (src/openhems/modules/energy_strategy/emhass_strategy.py:122). With no plan, it calls network.switchOffAll().
-* Done: The optimization reruns every cycle while anything is scheduled (src/openhems/modules/energy_strategy/energy_strategy.py:164). self.deferables is emptied before the comparison, so everything always looks new.
-* Done: off-peak hours being ignored because of a configuration key mismatch. That one directly affects your bill.
-2. Record power, prices and switching decisions.
-3. Add the arbiter, keeping the current strategies as sources of requests.
-4. Build the planner, and compare it with your recorded data in dry-run mode (already proposed in your architecture document) before letting it control anything.
-
+* Next I'd suggest adding a live solar-surplus reaction on top of the plan, or a page to show the plan.

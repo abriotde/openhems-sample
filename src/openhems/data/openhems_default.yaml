@@ -50,6 +50,12 @@ default:
       battery_dynamic_min: -0.9
     offpeak:
       improvedSecurity: true
+    planner:
+      freq: 15 # Minutes between two plannings
+      slot: 30 # Minutes of a time slot
+      horizonHours: 24 # How far to plan (devices without deadline)
+      startPenalty: 0.001 # Cost of a start : avoids cutting the plan in many short runs
+      historyDays: 7 # Days of history used for forecasts (solar, other consumptions)
     switchoff:
       reverse: False
       offhours: []

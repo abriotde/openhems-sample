@@ -126,6 +126,33 @@ _______
 
 This will switch on devices only during offpeak hours. If you set a deadline (timeout) to a device, it will choice the range with lowest price. This strategy is usefull when you have no solar panels. You can set many different range with as many cost you need.
 
+planner
+_______
+
+Plans when to run each scheduled device to pay the least, then follows the plan. It works for any contract (off-peak hours, Tempo, several prices in the day) and with or without solar panels, and needs nothing external (no EMHASS, no Internet).
+
+For each scheduled device (duration and optional deadline), it chooses the cheapest time slots which finish before the deadline, and:
+
+* A device without deadline waits for the cheapest slots in the next *horizonHours*.
+* Solar production not used by the other consumers is considered as costing only the sell price, so sunny hours are chosen first. The solar production and the other consumptions are forecast from the history recorded by OpenHEMS (see *db*) : the first days, there is no solar forecast.
+* Devices are planned by priority and the plan never asks more than the grid can supply (power of the `PublicPowerGrid` minus its margin).
+* The `minDurationOn` constraint of a device is respected : it runs in blocks of at least this duration.
+* If the deadline is too close to finish, the planner plans every slot it can, and warns.
+
+The plan is built again when a device is scheduled or its duration changes, and every *freq* minutes. The log tells the plan (`Plan 'car' ...`), and each planning is recorded in the history (table `optimization_run`).
+
+Parameters:
+
+* *freq* : Minutes between two plannings (default 15).
+
+* *slot* : Minutes of a time slot (default 30).
+
+* *horizonHours* : How far the planner looks (default 24).
+
+* *startPenalty* : Cost of a start, so that the plan is not cut in many short runs (default 0.001).
+
+* *historyDays* : Days of history used for forecasts (default 7).
+
 swithoff
 ________
 

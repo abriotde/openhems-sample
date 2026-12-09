@@ -6,7 +6,7 @@ import time
 import datetime
 import logging
 from openhems.modules.energy_strategy import (
-	OffPeakStrategy, SwitchoffStrategy, SimulatedAnnealingStrategy
+	OffPeakStrategy, SwitchoffStrategy, SimulatedAnnealingStrategy, PlannerStrategy
 )
 from openhems.modules.network import HomeStateUpdaterException
 from openhems.modules.util import (
@@ -91,6 +91,10 @@ class OpenHEMSServer:
 					from openhems.modules.energy_strategy.emhass_strategy import EmhassStrategy
 					self.strategies.append(
 						EmhassStrategy(mylogger, self.network, serverConf, strategyParams,
+						strategyId=strategyId))
+				elif strategy=="planner":
+					self.strategies.append(
+						PlannerStrategy(mylogger, self.network, serverConf, strategyParams,
 						strategyId=strategyId))
 				elif strategy=="annealing":
 					self.strategies.append(

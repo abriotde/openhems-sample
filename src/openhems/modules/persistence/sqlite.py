@@ -159,7 +159,7 @@ class SqliteRepository(Repository):
                 (type, device, subtype))
         return SqliteIterator(cursor, RecordDB)
 
-    HISTORY_TABLES = ("sample", "price", "event", "record")
+    HISTORY_TABLES = ("sample", "price", "event", "record", "optimization_run")
 
     def purge(self, before):
         limit = _ts(before)

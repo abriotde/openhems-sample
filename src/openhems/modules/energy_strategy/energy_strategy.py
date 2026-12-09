@@ -51,7 +51,8 @@ class EnergyStrategy:
 		self.strategyId = strategyId
 		self.network = network
 		self.evalFrequence = datetime.timedelta(minutes=evalFrequency)
-		self.nextEvalDate = datetime.datetime.now() - self.evalFrequence
+		self.nextEvalDate = None # Evaluate at the first check()
+		self.evalTime = None # Time of the evaluation in progress (Can be a simulated time)
 		self.deferables = {}
 		self.deferablesKeys = []
 
@@ -187,10 +188,12 @@ class EnergyStrategy:
 		# self.logger.debug("EnergyStrategy.check()")
 		if now is None:
 			now = datetime.datetime.now()
-		if self.updateDeferables() or now>self.nextEvalDate:
+		if self.updateDeferables() or self.nextEvalDate is None or now>self.nextEvalDate:
 			# self.logger.debug("EnergyStrategy.check() : eval")
+			self.evalTime = now
 			self.eval()
-			self.nextEvalDate = datetime.datetime.now() + self.evalFrequence
+			# 'now' and not datetime.now() : the time can be simulated.
+			self.nextEvalDate = now + self.evalFrequence
 
 	def eval(self):
 		"""
