@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.6 - 2026-12-08
+### FIX
+* IHM bugs : uncheck device don't crash
+* IHM : A programmed duration can be reset. result.node keeps its value between page refreshes, so each refresh sends the old duration to the core again. This can overwrite the countdown, for example when you change another device.
+* IHM : Buffer-overflow on unix socket : 8192 bytes in one go
+* Core : The minPower constraint crashes (node.py:90). The error message is built from a tuple, which raises TypeError. Your voiture has minPower: 1, so once it's on and draws less than that for 60 s (battery full, for example), each cycle stops before the strategies run. No device gets switched on or off by them, including at the end of off-peak hours.
+* Core : The power margin can be exceeded. StrategyNode FIX receives the logger as its isOn value, so the margin isn't always reduced after switching a device on. With 3000 W available, my test switched on two 2000 W devices. The overload check should only catch this on the next cycle.
+
+### Improvement
+* Add OpenSpecificationFramework
+* Add test with fake home-assistant
+
 ## 0.3.5 - 2026-07-01
 ### Improvement
 - IHM/Dashbord : Get back from table to old programmable device component

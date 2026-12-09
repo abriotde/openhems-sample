@@ -33,12 +33,12 @@ class UnixSocketClient:
             request = {}
         request["action"] = action.value
         try:
-            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-            sock.connect(self.socket_path)
-            sock.send(json.dumps(request).encode('utf-8'))
-            response = sock.recv(8192).decode('utf-8')
-            sock.close()
-            return json.loads(response)
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+                sock.connect(self.socket_path)
+                sock.sendall(json.dumps(request).encode('utf-8'))
+                # The reply can come in many parts: read until the server closes.
+                response = b"".join(iter(lambda: sock.recv(8192), b""))
+            return json.loads(response.decode('utf-8'))
         except (json.JSONDecodeError, ConnectionResetError,
                 BrokenPipeError, AttributeError) as e:
             st.error(f"Erreur de communication avec le core : {e}")
@@ -63,6 +63,8 @@ class UnixSocketClient:
         """
         For the client, to update a schedule for a device.
         """
+        if timeout is not None and timeout == "": # or timeout.find("-") >= 0:
+            timeout = None
         data = {
             "id": schedule_id,
             "duration": duration,
@@ -70,6 +72,8 @@ class UnixSocketClient:
         }
         resp = self.send_request(UnixSocketAction.UPDATE_SCHEDULE, data)
         # print("update_schedule() = ", resp)
+        if not resp:
+            return "Fail update schedule: no response from server"
         return resp.get("status") == "ok" or resp.get("error")
 
     def list_components(self):

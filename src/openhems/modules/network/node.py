@@ -84,19 +84,7 @@ class ApplianceConstraints():
 			if currentPower is None:
 				logger.error("Unable to get currentPower (None) for node %s.", self.node.name)
 			else:
-				if self.minPower is not None and currentPower<self.minPower:
-					self._minPowerDuration += time
-					if self.minPowerDelay is None or self._minPowerDuration>=self.minPowerDelay:
-						message += ("Offending minPower (%s) < currentPower (%s) during more than %s seconds.",
-				  			self.minPower, currentPower, self.minPowerDelay)
-						# self.node.switchOn(False) # Maybe is just starting, if switch off,
-						# we may offend minDurationOn
-						raise ConstraintsException(message, ConstraintsType.MIN_POWER)
-					logger.debug("Current power (%s) < minPower (%s) for %s seconds, need %s seconds for alert",
-						currentPower, self.minPower, self._minPowerDuration, self.minPowerDelay)
-				else:
-					self._minPowerDuration = 0
-					# logger.debug("No minPower pb")
+				self._checkMinPower(currentPower, time)
 				if self.maxPower is not None and currentPower>self.maxPower:
 					message += f"Offending maxPower ({self.maxPower}) < currentPower ({currentPower})"
 					self.node.switchOn(False)
@@ -110,12 +98,37 @@ class ApplianceConstraints():
 				raise ConstraintsException(message, ConstraintsType.MAX_DURATION_ON)
 		else:
 			# logger.debug("Check duration constraints for node %s witch is off", self.node.name)
+			self._minPowerDuration = 0
 			if self.durationConstraint.maxOff is not None and self._duration>self.durationConstraint.maxOff:
 				message += ("Offending maxDurationOff "
 					f"({self.durationConstraint.maxOff}) < currentDuration ({self._duration})")
 				self.node.switchOn(True)
 				raise ConstraintsException(message, ConstraintsType.MAX_DURATION_OFF)
 		return True
+
+	def _checkMinPower(self, currentPower, time:int):
+		"""
+		Count time spent under minPower and raise once minPowerDelay is reached.
+		The device stays on: switching it off may offend minDurationOn if it is just starting.
+		"""
+		if self.minPower is None or currentPower>=self.minPower:
+			self._minPowerDuration = 0
+			return
+		self._minPowerDuration += time
+		if self.isUnderMinPower():
+			# Keep this message constant: NotificationManager uses it to avoid repetitions.
+			message = (f"For node {self.node.name} : Offending minPower ({self.minPower}),"
+				" device stays on but its remaining time is paused.")
+			raise ConstraintsException(message, ConstraintsType.MIN_POWER)
+		logger.debug("Current power (%s) < minPower (%s) for %s seconds, need %s seconds for alert",
+			currentPower, self.minPower, self._minPowerDuration, self.minPowerDelay)
+
+	def isUnderMinPower(self) -> bool:
+		"""
+		Return True if power is under minPower for at least minPowerDelay.
+		"""
+		return (self._minPowerDuration>0
+			and (self.minPowerDelay is None or self._minPowerDuration>=self.minPowerDelay))
 
 	def switch(self, on):
 		"""
@@ -518,7 +531,12 @@ class Node:
 					logger.warning("Cancel switch %s '%s' due to constraints : %s",
 						"on" if connect else "off", self.id, e.message)
 					return not connect
+			turningOn = connect and not self.isOn()
+			if turningOn:
+				self.network.getMarginPowerOn() # Compute it before the device is counted as on
 			ok = self.network.networkUpdater.switchOn(connect, self)
+			if turningOn and ok:
+				self.network.reserveMarginPowerOn(self.getMaxPower())
 			if ok==connect:
 				self._isOn.switchOn(ok)
 			if ok and register is not None:

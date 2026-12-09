@@ -15,28 +15,9 @@ List of todo list to integrate a strategy
 
 import logging
 import datetime
-from dataclasses import dataclass
 from openhems.modules.network import (
-	Network, Node, Switch, FeedbackSwitch
+	Network, Switch, FeedbackSwitch
 )
-
-@dataclass
-class StrategyNode:
-	"""
-	Class to manage a node in a strategy: keep track of its state
-	"""
-	node:Node
-	isOn:bool = False
-
-	def changed(self, isOn=None):
-		"""
-		Change the state of the node
-		"""
-		wasOn = self.isOn
-		if isOn is None:
-			isOn = self.node.isOn()
-		self.isOn = isOn
-		return wasOn!=self.isOn
 
 class DefaultDeferrable:
 	"""
@@ -69,23 +50,15 @@ class EnergyStrategy:
 		self.logger = logger
 		self.strategyId = strategyId
 		self.network = network
-		self._nodes = None
 		self.evalFrequence = datetime.timedelta(minutes=evalFrequency)
 		self.nextEvalDate = datetime.datetime.now() - self.evalFrequence
 		self.deferables = {}
 		self.deferablesKeys = []
 
-	def getNodes(self, encapsulated=False):
+	def getNodes(self):
 		"""
 		Return nodes concerned by a defined strategy
 		"""
-		if encapsulated:
-			if self._nodes is None:
-				self._nodes = [
-					StrategyNode(node, self.logger)
-					for node in self.network.getNodesForStrategy(self.strategyId)
-				]
-			return self._nodes
 		return self.network.getNodesForStrategy(self.strategyId)
 
 	def _switchSchedulableWitchIsOff(self, node, doSwitchOn):
@@ -147,8 +120,6 @@ class EnergyStrategy:
 		for elem in self.getNodes():
 			# self.logger.debug("Switch off '%s'", elem.id)
 			mytype = type(elem)
-			if mytype is StrategyNode:
-				mytype = type(elem.node)
 			if mytype is Switch:
 				if elem.isSwitchable() and self.switchSchedulable(elem, False):
 					self.logger.warning("Fail to switch off '%s'",elem.id)
@@ -244,9 +215,9 @@ class EnergyStrategy:
 
 	def switchOnMax(self):
 		"""
-		Switch on nodes, but 
-		 - If there is no margin to switch on, do nothing.
-		 - Only one (To be sure to not switch on to much devices)
+		Switch on nodes, by priority, as long as they fit in the power margin.
+		Each switch on reduces the margin available for the next ones.
+		Return True if at least one is on, or if there is no margin at all.
 		"""
 		self.logger.info("%s.switchOnMax()", self.strategyId)
 		marginPower = self.network.getMarginPowerOn()
@@ -254,18 +225,10 @@ class EnergyStrategy:
 			self.logger.info("Can't switch on devices: not enough power margin : %s", marginPower)
 			return True
 		switchOn = False
-		for elem in self.getNodes(True):
+		for elem in self.getNodes():
 			mytype = type(elem)
-			if mytype is StrategyNode:
-				mytype = type(elem.node)
 			if mytype is Switch:
-				isOn = self.switchSchedulable(elem.node, True)
-				if isOn and elem.changed(switchOn):
-					marginPower -= elem.node.getMaxPower()
-					if marginPower<=0:
-						self.logger.info("Stop switch on all for the moment because we could reach max power.")
-						return True
-					switchOn = True
+				switchOn = self.switchSchedulable(elem, True) or switchOn
 			elif mytype is FeedbackSwitch:
 				elem.setToMax()
 		return switchOn

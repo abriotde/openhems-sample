@@ -121,7 +121,7 @@ default:
       sensor: "Si présent, l'identifiant HA d'un capteur pour le retour d'information : activation/désactivation automatique."
       target: "Cible du capteur, le cas échéant. Possibilité de configurer la valeur de la variable pendant la journée. Configuré comme 'offHours'."
       constraint:
-        minPower: "Si défini : si la consommation de l'appareil, passe dessous cette valeur, l'appareil est éteind."
+        minPower: "Si défini : si la consommation de l'appareil, passe dessous cette valeur, l'appareil reste allumé, son temps restant est suspendu et vous êtes notifié."
         maxPower: "Si défini : si la consommation de l'appareil dépasse cette valeur, l'appareil s'éteint."
         minDurationOn: "Durée, en secondes : ne pas éteindre l'appareil avant qu'il ait été allumé pendant cette durée."
         minDurationOff: "Durée, en secondes : ne pas allumer l'appareil avant qu'il ait été éteint pendant cette durée."

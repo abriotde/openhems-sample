@@ -42,7 +42,7 @@ class TestOffpeakStrategy(utils.TestStrategy):
         )
         self.loop()
         # Check switch on just pump : with the most priority
-        self.check_values(nodesIds, [280, 1800, 0], margin_power=2100)
+        self.check_values(nodesIds, [280, 1800, 0], margin_power=0) # 2100-300-1800
         self.loop()
         # Check switch on just machine : with the most priority next
         self.check_values(nodesIds, [280, 1800, 0], margin_power=20)
@@ -69,7 +69,7 @@ class TestOffpeakStrategy(utils.TestStrategy):
         self.loop(now=now)
         now = now.replace(hour=6, minute=0, second=30)
         self.loop(now=now)
-        self.check_values(nodesIds, [280, 0, 0], margin_power=2100, scheduled_durations=[
+        self.check_values(nodesIds, [280, 0, 0], margin_power=1800, scheduled_durations=[
             1791,
             1791,
             3600
@@ -92,7 +92,7 @@ class TestOffpeakStrategy(utils.TestStrategy):
         self.loop(now=now)
         now = now.replace(hour=22, minute=2, second=0)
         self.loop(now=now)
-        self.check_values(nodesIds, [0, 1800, 0], margin_power=-500, scheduled_durations=[
+        self.check_values(nodesIds, [0, 1800, 0], margin_power=300, scheduled_durations=[
             0,
             1731,
             3600
@@ -106,7 +106,7 @@ class TestOffpeakStrategy(utils.TestStrategy):
         ])
         now = now.replace(hour=23, minute=0, second=0)
         self.loop(now=now)
-        self.check_values(nodesIds, [0, 0, 800], margin_power=2100, scheduled_durations=[
+        self.check_values(nodesIds, [0, 0, 800], margin_power=900, scheduled_durations=[
             0,
             0,
             3600

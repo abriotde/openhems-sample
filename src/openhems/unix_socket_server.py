@@ -8,6 +8,7 @@ import os
 import logging
 import datetime
 import threading
+import contextlib
 import socket
 import json
 
@@ -71,7 +72,7 @@ class UnixSocketServer:
                 # print("Send schedules : ", self.schedule)
                 # Sérialiser le schedule dans un format simple
                 response = json.dumps(self.schedule, default=json_default)
-                conn.send(response.encode('utf-8'))
+                conn.sendall(response.encode('utf-8'))
             elif action == UnixSocketAction.UPDATE_SCHEDULE.value:
                 request_id = request['id']
                 duration = request.get('duration')
@@ -85,7 +86,7 @@ class UnixSocketServer:
                 #       "duration:", duration, "timeout:", timeout)
                 # Modifier l'objet schedule existant
                 self.schedule[request_id].set_schedule(duration, timeout)
-                conn.send(b'{"status":"ok"}')
+                conn.sendall(b'{"status":"ok"}')
             elif action == UnixSocketAction.LIST_COMPONENTS.value:
                 components = self.home_state_updater.listComponents()
                 self.logger.info(
@@ -93,9 +94,11 @@ class UnixSocketServer:
                     "List components: %s", components
                 )
                 response = json.dumps(components)
-                conn.send(response.encode('utf-8'))
-        except (json.JSONDecodeError, ConnectionResetError, BrokenPipeError, AttributeError) as e:
-            print("Error handling socket request:", e, file=sys.stderr)
-            conn.send(json.dumps({"error": str(e)}).encode('utf-8'))
+                conn.sendall(response.encode('utf-8'))
+        except Exception as e: # pylint: disable=broad-exception-caught
+            # Always answer, and never let an error stop the server thread.
+            self.logger.exception("Error handling socket request")
+            with contextlib.suppress(OSError): # The client may be already gone.
+                conn.sendall(json.dumps({"error": repr(e)}).encode('utf-8'))
         finally:
             conn.close()

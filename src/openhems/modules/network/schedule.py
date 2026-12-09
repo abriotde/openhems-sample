@@ -89,7 +89,7 @@ class OpenHEMSSchedule:
         if timeout is not None and not isinstance(timeout, datetime.datetime):
             timeout = CastUtililty.toTypeDatetime(timeout)
         if not isinstance(duration, int):
-            timeout = CastUtililty.toTypeInt(duration)
+            duration = CastUtililty.toTypeInt(duration)
         with self.lock:
             self.duration = duration
             self.timeout = timeout

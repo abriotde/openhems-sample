@@ -208,6 +208,13 @@ class Network:
 			self._loopNbMarginPowerOn = self._loopNb
 		return self._marginPowerOn
 
+	def reserveMarginPowerOn(self, power):
+		"""
+		Reduce the margin power for the rest of the cycle, after a device has been switched on:
+		its consumption is not yet visible on sensors.
+		"""
+		self._marginPowerOn = self.getMarginPowerOn() - power
+
 	def getMarginPowerOff(self):
 		"""
 		Get how many power we can remove safely (Case we do not want to over produce)

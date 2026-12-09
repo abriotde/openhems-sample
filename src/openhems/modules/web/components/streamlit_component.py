@@ -51,6 +51,8 @@ def get_device_programm_component(node, on_node_change=None):
         def on_node_change():
             pass
     component = device_programm_component(
+        # Stable identity, even when data (remaining duration) changes.
+        key=f"device_programm_{node.get('id', node.get('name', 'id'))}",
         on_node_change=on_node_change,
         data={
             "node": node,

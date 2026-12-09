@@ -160,6 +160,10 @@ class HomeAssistantAPI(HomeStateUpdater):
 				"/services/switch/turn_"+expectStr,
 				{"entity_id": entityId}
 			)
+			if not isinstance(response, list):
+				# Error body (callAPI() already logged it and notified): the switch didn't change.
+				self.logger.warning("Fail to switch %s '%s'.", expectStr, entityId)
+				return not isOn
 			if len(response)==0: # Case there is no change in switch position
 				# print("HomeAssistantAPI.switch"+expectStr+"(",entityId,") : Nothing to do.")
 				return isOn
@@ -246,7 +250,7 @@ class HomeAssistantAPI(HomeStateUpdater):
 			500 : ("Unable to access Home Assistance due to error, "
 					f"check devices are up ({url}, {data})"),
 			401 : ("Unable to access Home Assistance instance, "
-					f"(url={url}, token={self.token}, {data})"
+					f"(url={url}, {data})"
 					"If using addon, try setting url and token to 'empty'"),
 			404 : f"Invalid URL {self.apiUrl}{url}"
 		}
@@ -265,7 +269,6 @@ class HomeAssistantAPI(HomeStateUpdater):
 			except KeyError:
 				pass
 			self.logger.error(errMsg)
-			self.logger.debug("With token '%s'", self.token)
 			if url not in [
 						"/services/notify/persistent_notification",
 						"/services/notify/send_message"
