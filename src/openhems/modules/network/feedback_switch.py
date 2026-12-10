@@ -357,12 +357,12 @@ class FeedbackSwitch(Switch):
 		if hasattr(self, '_model'):
 			del self._model
 
-	def switchOn(self, connect, register=None):
+	def switchOn(self, connect, register=None, reason=None):
 		"""
 		Switch on the device. Add a registration (to get devices caracteristics).
 		"""
 		self._model.switch(connect)
-		super().switchOn(connect, register)
+		super().switchOn(connect, register, reason)
 		return True
 
 	def check(self) -> bool:
@@ -384,13 +384,15 @@ class FeedbackSwitch(Switch):
 			logger.info(
 				"FeedbackSwitch.check() : Switch '%s' due to MAX (%s>%s).",
 				self.id, sensorValue, self._max)
-			retValue = self.switchOn(self._direction==FeedbackSwitch.Direction.DOWN)
+			retValue = self.network.arbiter.force(
+				self, self._direction==FeedbackSwitch.Direction.DOWN, "feedback", "Sensor over max")
 			retValue = retValue and self._direction==FeedbackSwitch.Direction.DOWN
 		elif sensorValue<self._min:
 			logger.info(
 				"FeedbackSwitch.check() : Switch '%s' due to MIN (%s<%s).",
 				self.id, sensorValue, self._min)
-			retValue = self.switchOn(self._direction==FeedbackSwitch.Direction.UP)
+			retValue = self.network.arbiter.force(
+				self, self._direction==FeedbackSwitch.Direction.UP, "feedback", "Sensor under min")
 			retValue = retValue and self._direction==FeedbackSwitch.Direction.UP
 		return retValue
 

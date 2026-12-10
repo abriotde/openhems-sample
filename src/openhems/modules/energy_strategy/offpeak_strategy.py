@@ -163,9 +163,9 @@ class OffPeakStrategy(EnergyStrategy):
 							    "Switch on '%s' due to missing time on offpeak periods to respect constraints.",
 							    elem.id)
 					else:
-						if not elem.switchOn(False):
-							# TODO : remove past periods : useless anymore
-							schedule.set_strategy_cache(self.strategyId, onPeriods)
+						self.request(elem, False, "End of the period planned in peak hours")
+						# TODO : remove past periods : useless anymore
+						schedule.set_strategy_cache(self.strategyId, onPeriods)
 
 	def getPeakPeriods(self, now, schedule):
 		"""

@@ -66,13 +66,28 @@
             },
             "path": {
               "type": "string",
-              "default": "",
-              "description": "Path of database data file"
+              "default": "openhems.sqlite3",
+              "description": "Path of database data file."
+            },
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Record power, prices and switching decisions."
             },
             "loopDelay": {
               "type": "integer",
               "default": 120,
-              "description": "Delay to snapshot."
+              "description": "Delay in seconds between two records of power and prices."
+            },
+            "retentionDays": {
+              "type": "integer",
+              "default": 365,
+              "description": "Days to keep power, prices and decisions (0 to keep all)."
+            },
+            "maxSizeMB": {
+              "type": "integer",
+              "default": 200,
+              "description": "Maximum size of the database in MB: the oldest history is deleted over it (0 for no limit)."
             }
           },
         },
@@ -107,7 +122,7 @@
             "properties": {
               "class": {
                 "type": "string",
-                "enum": ["offpeak", "emhass", "annealing", "switchoff"],
+                "enum": ["offpeak", "emhass", "annealing", "switchoff", "planner"],
                 "description": "Strategy class name (ex: offpeak, self_consumption)"
               },
               "id": {

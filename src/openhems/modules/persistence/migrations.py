@@ -42,9 +42,9 @@ CREATE TABLE IF NOT EXISTS event (
     id INTEGER PRIMARY KEY,
     timestamp INTEGER NOT NULL,
     event_type INTEGER NOT NULL,
-    device: TEXT,
-    action: TEXT,
-    source: TEXT,
+    device TEXT,
+    action TEXT,
+    source TEXT,
     reason TEXT
 );
 
@@ -52,11 +52,33 @@ CREATE TABLE IF NOT EXISTS record (
     id INTEGER PRIMARY KEY,
     timestamp INTEGER NOT NULL,
     type TEXT NOT NULL,
-    device: TEXT,
-    subtype: TEXT,
-    step: INTEGER,
-    value: REAL
+    device TEXT,
+    subtype TEXT,
+    step INTEGER,
+    value REAL
 );
+
+-- Power of each node (grid, solar panel, battery, devices), sampled regularly.
+CREATE TABLE IF NOT EXISTS sample (
+    id INTEGER PRIMARY KEY,
+    timestamp INTEGER NOT NULL,
+    node TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    power REAL,
+    is_on INTEGER
+);
+CREATE INDEX IF NOT EXISTS sample_node_time ON sample (node, timestamp);
+
+-- Electricity prices (per kWh), sampled with the power.
+CREATE TABLE IF NOT EXISTS price (
+    id INTEGER PRIMARY KEY,
+    timestamp INTEGER NOT NULL,
+    buy REAL,
+    sell REAL
+);
+CREATE INDEX IF NOT EXISTS price_time ON price (timestamp);
+CREATE INDEX IF NOT EXISTS event_time ON event (timestamp);
+CREATE INDEX IF NOT EXISTS record_device ON record (device, subtype, id);
 
 """
 

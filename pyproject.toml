@@ -1,6 +1,6 @@
 [project]
 name = "openhems"
-version = "0.3.6"
+version = "0.4.0"
 dynamic = [
 	# "version" # , "description"
 ]
@@ -41,14 +41,15 @@ dependencies = [
 	'numpy',
 	'plotly',
 	'scikit-learn',
-	'skforecast',
+	'skforecast>=0.19.1,<0.23', # Upper bound required by EMHASS
 	'pvlib',
 	'beautifulsoup4',
 	'protobuf',
 	'pandas',
 	'scipy',
 	'h5py',
-	'pulp',
+	'pulp<4',
+	'quart', # Imported by EMHASS (api_auth)
 	"streamlit>=1.57.0",
 	"streamlit-monaco-yaml>=0.2.0",
 	"pytest>=9.0.3",
@@ -57,6 +58,11 @@ dependencies = [
 	"matplotlib>=3.11.0",
 	"tk>=0.1.0",
 	"streamlit-timeline>=0.0.2",
+	"orjson>=3.13.0",
+	"aiofiles>=25.1.0",
+	"aiohttp>=3.14.5",
+	"cvxpy>=1.9.4",
+	"jsonschema>=4.26.0",
 ]
 license = { file = "LICENSE", "expression" = "GPL-3.0-or-later" }
 # license = "GPL-3.0-or-later"
@@ -133,5 +139,8 @@ openhems = [
 ]
 
 [dependency-groups]
+dev = [
+    "pylint>=4.2.0",
+]
 docs = ["sphinx", "sphinx_rtd_theme"]
 

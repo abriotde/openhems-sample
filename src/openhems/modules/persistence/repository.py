@@ -2,6 +2,8 @@ from abc import ABC, abstractmethod
 
 from .models import (
     EventDB,
+    PriceDB,
+    SampleDB,
     ForecastDB,
     NetworkSnapshot,
     OptimizationRun,
@@ -26,4 +28,40 @@ class Repository(ABC):
         ...
 
     def get_records(self, type, device, subtype=None):
+        ...
+
+    def save_sample(self, sample: SampleDB) -> None:
+        ...
+
+    def save_price(self, price: PriceDB) -> None:
+        ...
+
+    def get_samples(self, node=None, start=None, end=None):
+        ...
+
+    def get_prices(self, start=None, end=None):
+        ...
+
+    def get_events(self, device=None, start=None, end=None):
+        ...
+
+    def purge(self, before) -> None:
+        """
+        Delete samples, prices and events older than 'before' (datetime).
+        """
+        ...
+
+    def size(self) -> int:
+        """
+        Size in bytes of the stored datas.
+        """
+        ...
+
+    def purge_to_size(self, max_bytes, fraction=0.1) -> int:
+        """
+        Delete oldest history until the size is under max_bytes.
+        """
+        ...
+
+    def close(self) -> None:
         ...

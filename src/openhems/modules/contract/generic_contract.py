@@ -43,7 +43,9 @@ class GenericContract:
 		defaultPrice = GenericContract.get("defaultPrice", keys, "float")
 		outRangePrice = GenericContract.get("outRangePrice", keys, "float")
 		sellPrice = GenericContract.get("sellPrice", keys, "float")
-		hoursRanges = GenericContract.get("hoursRanges", keys, "list")
+		# 'hoursRanges' is the historical name of 'offpeakhoursranges' (still accepted).
+		hoursRanges = GenericContract.get("offpeakhoursranges", keys, "list",
+			aliases=("hoursRanges",))
 		return (hoursRanges, defaultPrice, outRangePrice, sellPrice)
 
 	def getHoursRanges(self, now=None, attime=None):
@@ -132,16 +134,33 @@ class GenericContract:
 		return self._inOffpeakRange
 
 	@staticmethod
-	def get(key, keys, defaultType=None):
+	def get(key, keys, defaultType=None, aliases=()):
 		"""
 		Function to get default value from configuration if not set in dict configuration
 		Equivalent of HomeStateUpdater._getFeeder()
+		Keys are not case-sensitive in the node configuration (offpeakHoursRanges is
+		 offpeakhoursranges), and 'aliases' are other accepted names for the same key.
 		"""
 		dictConf, configuration, classname = keys
-		value = dictConf.get(key)
+		lowerConf = {str(k).lower(): v for k, v in dictConf.items()}
+		value = None
+		for name in (key, *aliases):
+			candidate = lowerConf.get(name.lower())
+			if candidate is None:
+				continue
+			if value is None:
+				value = candidate
+			if candidate not in ([], ""):
+				# The node configuration may be completed with an empty default
+				# for 'key': an alias that is set must not be hidden by it.
+				value = candidate
+				break
 		if value is None:
 			baseKey = "default.node.publicpowergrid.contract"
-			testkeys = [baseKey+"."+classname+"."+key, classname+"."+key, key]
+			testkeys = []
+			# Default values use either the given case or lower case.
+			for k in dict.fromkeys((key, key.lower())):
+				testkeys += [baseKey+"."+classname+"."+k, classname+"."+k, k]
 			for k in testkeys:
 				value = configuration.get(k, defaultType)
 				if value is not None:

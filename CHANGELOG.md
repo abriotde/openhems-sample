@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 - 2026-12-10
+### Improvement
+* Update dependancies
+* Core : Planner strategy (`class: planner`). Plans when to run each scheduled device to pay the least : cheapest time slots before the deadline, solar surplus forecast from the history counted at the sell price, grid power limit, `minDurationOn` respected. Works with any contract, no EMHASS or Internet needed. The base strategy now evaluates with the cycle time (simulated or not) instead of the wall clock.
+* Core : Arbiter. Strategies only send requests ; the arbiter is the only one which gives orders to devices. At the end of each cycle it resolves conflicts between strategies (the first of `server.strategies` wins), switches on by device priority within the power margin whatever the strategy, and retries persistent requests (like the end of off-peak period) until constraints allow them. Safety (over-load, constraints, feedback regulation) stays immediate, through the arbiter.
+* Core : History. Power of each node, electricity prices and switching decisions (who, when, why) are recorded in a SQLite database (see `server.db` in the configuration). The history is rolling: older than `retentionDays` or over `maxSizeMB` is deleted.
+
+### FIX
+* Core : Devices can stay disabled after an overload (re-activation test was reversed).
+* Core : The optimization of strategies (EMHASS, annealing) reran every cycle while a device was scheduled.
+* Core : Off-peak hours of 'generic' and 'rteheurescreuses' contracts were ignored (configuration key mismatch).
+* Core : EMHASS strategy switched off devices of other strategies when it had no plan.
+* Core : Failure of a Home-Assistant switch command (HTTP error) aborted the loop cycle.
+* Core : Home-Assistant token was written in logs.
+* Core : EMHASS strategy compatible with EMHASS 0.20 (async API, deferrable loads as runtime parameters).
+
 ## 0.3.6 - 2026-12-08
 ### FIX
 * IHM bugs : uncheck device don't crash

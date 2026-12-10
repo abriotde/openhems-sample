@@ -103,9 +103,17 @@ This informations are very technical. Let it empty if you don't know what to set
 
 * *loopDelay* : Interval beetween 2 OpenHEMS loop in seconds. Less is better for reaction, but use more power.
 
+* *db* : History of OpenHEMS, recorded in a SQLite database (tables `sample` for the power of each node, `price` for the electricity prices, `event` for the switching decisions with the strategy who asked and why):
+
+  * *enabled* : `true` by default. If the database can't be opened, OpenHEMS logs an error and runs without history.
+  * *path* : Database file. By default `openhems.sqlite3` next to the main configuration file (Use a persistent folder with Docker).
+  * *loopDelay* : Seconds between two records of power and prices (120 by default). Decisions are recorded as they happen.
+  * *retentionDays* : Older power, prices and decisions are deleted (365 by default, 0 to keep all).
+  * *maxSizeMB* : Maximum size of the database (200 by default, 0 for no limit). Over it, the oldest history is deleted, so the history is a rolling one and never fills the disk. As a guide, 6 nodes recorded every 2 minutes need about 110 MB per year.
+
 * *network* : Should be `homeassistant` as it is the only available untill now. There is to `fake` but it's for very special purposes.
 
-* *strategies* : This is a very important choice as it will the way we choice to consume power.Availables are:
+* *strategies* : This is a very important choice as it will the way we choice to consume power. The order matters: when two strategies disagree about the same device, the first one wins (The arbiter then switches devices by priority, within the power margin). Availables are:
 
 
 Strategies
@@ -117,6 +125,33 @@ offpeak
 _______
 
 This will switch on devices only during offpeak hours. If you set a deadline (timeout) to a device, it will choice the range with lowest price. This strategy is usefull when you have no solar panels. You can set many different range with as many cost you need.
+
+planner
+_______
+
+Plans when to run each scheduled device to pay the least, then follows the plan. It works for any contract (off-peak hours, Tempo, several prices in the day) and with or without solar panels, and needs nothing external (no EMHASS, no Internet).
+
+For each scheduled device (duration and optional deadline), it chooses the cheapest time slots which finish before the deadline, and:
+
+* A device without deadline waits for the cheapest slots in the next *horizonHours*.
+* Solar production not used by the other consumers is considered as costing only the sell price, so sunny hours are chosen first. The solar production and the other consumptions are forecast from the history recorded by OpenHEMS (see *db*) : the first days, there is no solar forecast.
+* Devices are planned by priority and the plan never asks more than the grid can supply (power of the `PublicPowerGrid` minus its margin).
+* The `minDurationOn` constraint of a device is respected : it runs in blocks of at least this duration.
+* If the deadline is too close to finish, the planner plans every slot it can, and warns.
+
+The plan is built again when a device is scheduled or its duration changes, and every *freq* minutes. The log tells the plan (`Plan 'car' ...`), and each planning is recorded in the history (table `optimization_run`).
+
+Parameters:
+
+* *freq* : Minutes between two plannings (default 15).
+
+* *slot* : Minutes of a time slot (default 30).
+
+* *horizonHours* : How far the planner looks (default 24).
+
+* *startPenalty* : Cost of a start, so that the plan is not cut in many short runs (default 0.001).
+
+* *historyDays* : Days of history used for forecasts (default 7).
 
 swithoff
 ________

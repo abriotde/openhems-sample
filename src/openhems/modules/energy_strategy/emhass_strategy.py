@@ -59,7 +59,8 @@ class EmhassStrategy(EnergyStrategy):
 		else:
 			self.logger.debug("No deferrables so no EMHASS optimization to do.")
 			data = None
-		self.deferablesKeys = self.deferables.keys()
+		# A copy: columns of the plan match the order of keys at evaluation time.
+		self.deferablesKeys = list(self.deferables.keys())
 		self._data = data
 		return data
 
@@ -126,7 +127,8 @@ class EmhassStrategy(EnergyStrategy):
 			now = self.timezone.localize(now)
 		timestamp, rows = self.getRowsAt(now)
 		if rows[1] is None: # Case no deferables
-			self.network.switchOffAll()
+			# Only our devices: others belong to other strategies.
+			self.switchOffAll()
 			return True
 		if rows[0] is None: # !!! But prevous row can be None !!!
 			rows = (rows[1], rows[1]) # Do as Previous row confirm current row

@@ -9,6 +9,7 @@ from typing import Final
 import threading
 from collections import OrderedDict # , deque
 from openhems.modules.util import CastUtililty, ConfigurationException
+from openhems.modules.persistence import EventDB, EventType
 from .feeder import Feeder
 
 CYCLE_HISTORY: Final[int] = 10 # Number of cycle we keep history
@@ -70,6 +71,16 @@ class ApplianceConstraints():
 		"""
 		self.node = node
 
+	def _order(self, on:bool, reason:str):
+		"""
+		Order the node to switch on/off, now (Safety), through the arbiter.
+		"""
+		network = self.node.network
+		if network is not None and getattr(network, "arbiter", None) is not None:
+			network.arbiter.force(self.node, on, "constraint", reason)
+		else:
+			self.node.switchOn(on, reason=reason)
+
 	def check(self, time:int) -> bool:
 		"""
 		:return: max power of the appliance
@@ -87,14 +98,14 @@ class ApplianceConstraints():
 				self._checkMinPower(currentPower, time)
 				if self.maxPower is not None and currentPower>self.maxPower:
 					message += f"Offending maxPower ({self.maxPower}) < currentPower ({currentPower})"
-					self.node.switchOn(False)
+					self._order(False, "Offending maxPower")
 					raise ConstraintsException(message, ConstraintsType.MAX_POWER)
 		if self._isOn:
 			# logger.debug("Check duration constraints for node %s witch is on", self.node.name)
 			if self.durationConstraint.maxOn is not None and self._duration>self.durationConstraint.maxOn:
 				message += ("Offending maxDurationOn "
 					f"({self.durationConstraint.maxOn}) < currentDuration ({self._duration})")
-				self.node.switchOn(False)
+				self._order(False, "Offending maxDurationOn")
 				raise ConstraintsException(message, ConstraintsType.MAX_DURATION_ON)
 		else:
 			# logger.debug("Check duration constraints for node %s witch is off", self.node.name)
@@ -102,7 +113,7 @@ class ApplianceConstraints():
 			if self.durationConstraint.maxOff is not None and self._duration>self.durationConstraint.maxOff:
 				message += ("Offending maxDurationOff "
 					f"({self.durationConstraint.maxOff}) < currentDuration ({self._duration})")
-				self.node.switchOn(True)
+				self._order(True, "Offending maxDurationOff")
 				raise ConstraintsException(message, ConstraintsType.MAX_DURATION_OFF)
 		return True
 
@@ -216,6 +227,8 @@ class OnNodeManager:
 				self._node.id, retValue)
 			self._wasOn = retValue
 			self._wasOnCycleId = self._node.network.getCycleId()
+			# pylint: disable=protected-access
+			self._node._recordSwitch(retValue, "State changed outside of OpenHEMS", "external")
 			if retValue:
 				self._node.network.server.registerDecrementTime(self._node, True)
 		return retValue
@@ -516,10 +529,28 @@ class Node:
 		retValue = self._isOn.getValue()
 		return retValue
 
-	def switchOn(self, connect:bool, register:bool=None) -> bool:
+	def _recordSwitch(self, connect:bool, reason:str=None, source:str=None):
+		"""
+		Record in history that the device has been switched on/off (Never raise).
+		"""
+		server = getattr(self.network, "server", None)
+		if server is None:
+			return
+		try:
+			if source is None:
+				source = server.getSource()
+			server.getBDServer().raise_event(EventDB(
+				None, server.getTime(), EventType.SWITCH_ON if connect else EventType.SWITCH_OFF,
+				self.id, f"SWITCH({'on' if connect else 'off'})", source, reason))
+		# History is useful but never vital.
+		except Exception as e: # pylint: disable=broad-exception-caught
+			logger.debug("Fail to record switch of '%s' : %s", self.id, e)
+
+	def switchOn(self, connect:bool, register:bool=None, reason:str=None) -> bool:
 		"""
 		May not work if it is impossible (No relay) or if it failed.
 
+		:param reason: Why we switch (Recorded in history, with the strategy who ask).
 		return bool: False if fail to switchOn/switchOff
 		"""
 		if self.isSwitchable() and self._isActivate:
@@ -531,7 +562,8 @@ class Node:
 					logger.warning("Cancel switch %s '%s' due to constraints : %s",
 						"on" if connect else "off", self.id, e.message)
 					return not connect
-			turningOn = connect and not self.isOn()
+			wasOn = self.isOn()
+			turningOn = connect and not wasOn
 			if turningOn:
 				self.network.getMarginPowerOn() # Compute it before the device is counted as on
 			ok = self.network.networkUpdater.switchOn(connect, self)
@@ -539,6 +571,8 @@ class Node:
 				self.network.reserveMarginPowerOn(self.getMaxPower())
 			if ok==connect:
 				self._isOn.switchOn(ok)
+				if turningOn or (not connect and wasOn):
+					self._recordSwitch(connect, reason)
 			if ok and register is not None:
 				self.network.server.registerDecrementTime(self, register)
 			return ok

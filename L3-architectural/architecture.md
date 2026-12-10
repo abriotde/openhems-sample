@@ -26,6 +26,7 @@ External entities: Home-Assistant (REST, bidirectional), Tempo API (read-only), 
 | ARC-P-004 | Observer-like registry | nodes registered for `decrementTime` each loop (ARC-C-002) |
 | ARC-P-005 | Layered configuration with model completion | defaults < user < secret (ARC-C-010) |
 | ARC-P-006 | Process separation + local IPC | core ↔ web (ARC-C-011) |
+| ARC-P-008 | Mediator | the arbiter (ARC-C-016) is the single point between the sources of decisions (strategies) and devices | ARC-C-016 |
 | ARC-P-007 | Graceful degradation | errors become warnings, services keep running (SAF-F-006, CFG-F-006) |
 
 ## Components
@@ -46,6 +47,8 @@ External entities: Home-Assistant (REST, bidirectional), Tempo API (read-only), 
 | ARC-C-012 | Web application | Streamlit pages (Dashboard, Timeline, Configuration, VPN, About), custom device component, session bootstrap, VPN drivers. Detailed in [web.md](web.md). | WEB-F-001..010 |
 | ARC-C-013 | Persistence | DB server (called by core loop), Recorder, SQLite repository, models, migrations. **Inactive.** | INT-F-005 |
 | ARC-C-015 | *(proposed, `status: PENDING`)* Dry-run decorator | Wraps the home-state updater (adapter pattern ARC-P-002) so that every device-changing command is intercepted, logged and remembered as a *virtual* switch state instead of being sent; all reads and notifications pass through. Chosen by the Application (ARC-C-001) from configuration. Rest of the system (strategies, nodes, network) is unchanged and unaware. | INT-F-006, CFG-F-009 |
+| ARC-C-017 | Planner | Cost-based strategy `planner` (energy_strategy/planner_strategy.py) over a pure planning package (`modules/planner`: slots with prices, optimal choice of slots by dynamic programming, history-based forecasts of solar and other consumptions). Plans scheduled devices on the cheapest slots before their deadline, within the grid power, then sends requests to the arbiter (ARC-C-016) each cycle. | STR-F-001 |
+| ARC-C-016 | Arbiter | The only component which gives orders to devices (owned by the Network). Strategies send *requests* (node, on/off, source, reason, persistent?); at the end of each cycle the arbiter keeps one request per node (source listed first in `server.strategies` wins, then the latest), switches off, then switches on by device priority while the device is active and fits in the power margin (each switch on consumes it). A *persistent* request that failed (constraint, command failure, margin) is retried each cycle until done or replaced. Safety orders (over-load, constraints, feedback regulation) use `force()`: immediate, never arbitrated. Min/max durations stay checked by the device (`Node.switchOn`), so the arbiter honours them. Source of each order is recorded in the history. | SAF-F-001, SAF-F-002, STR-F-001 |
 | ARC-C-014 | VPN helper | Optional privileged helper (request/response files) for Docker. | WEB-F-004 |
 
 ## Structure (UML)
@@ -107,13 +110,15 @@ Core ..> Util
 @startuml
 Core -> Network : updateStates()
 Network -> Updater : updateNetwork()  (HA: GET /states)
-Core -> Core : check()  (overload protection)
-Core -> Nodes : decrementTime(dt)
+Core -> Arbiter : checkOverload()  (safety: immediate orders)
+Core -> Nodes : decrementTime(dt)  (constraints: immediate orders through the arbiter)
 loop each strategy
   Core -> Strategies : updateNetwork(dt, now)
-  Strategies -> Nodes : switchOn(...)
-  Nodes -> Updater : switchOn → HA service call
+  Strategies -> Arbiter : submit(request)  (nothing is switched yet)
 end
+Core -> Arbiter : apply()  (conflicts, priority, power margin)
+Arbiter -> Nodes : switchOn(...)
+Nodes -> Updater : switchOn → HA service call
 Core -> Persistence : loop(now)
 @enduml
 ```

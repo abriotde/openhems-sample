@@ -21,8 +21,11 @@ server:
   socketpath: /tmp/openhems.sock
   db:
     type: "sqlite"
-    path: ""
-    loopDelay: 120
+    path: "openhems.sqlite3"
+    enabled: true # Record power, prices and switching decisions
+    loopDelay: 120 # Seconds between two records of power and prices
+    retentionDays: 365 # Older power, prices and decisions are deleted (0 : keep all)
+    maxSizeMB: 200 # When the database is bigger, the oldest history is deleted (0 : no limit)
 network:
   nodes: [] # List the source of electric power / stockage
 # - class=publicpowergrid: currentPower, maxPower, minPower, powerMargin
@@ -47,6 +50,12 @@ default:
       battery_dynamic_min: -0.9
     offpeak:
       improvedSecurity: true
+    planner:
+      freq: 15 # Minutes between two plannings
+      slot: 30 # Minutes of a time slot
+      horizonHours: 24 # How far to plan (devices without deadline)
+      startPenalty: 0.001 # Cost of a start : avoids cutting the plan in many short runs
+      historyDays: 7 # Days of history used for forecasts (solar, other consumptions)
     switchoff:
       reverse: False
       offhours: []

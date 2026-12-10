@@ -6,6 +6,7 @@ It is used to know devices and to switch on/off them.
 from typing import Final
 import copy
 from openhems.modules.util.notification_manager import NotificationManager
+from openhems.modules.arbiter import Arbiter
 from .node import Node
 from .outnode import OutNode, Switch
 from .inoutnode import (
@@ -46,6 +47,8 @@ class Network:
 		self._loopNbMarginPowerOn = -1
 		self._marginPowerOn = -1
 		self.server = server
+		# The only one which gives orders to devices (strategies send requests).
+		self.arbiter = Arbiter(self, logger)
 		self.addNetworkUpdater(networkUpdater, nodesConf)
 
 	def getCycleId(self):
@@ -227,7 +230,7 @@ class Network:
 			while marginPowerOff<0:
 				for elem in self.getAll("out"):
 					if elem.isSwitchable() and not elem.isOn():
-						if elem.switchOn(True):
+						if self.arbiter.force(elem, True, "network", "Missing consumption"):
 							marginPowerOff += elem.maxPower
 							# Not safe, should we use minPower or avgPower... TODO?
 			return 0
@@ -251,7 +254,7 @@ class Network:
 		# self.print(logger.info)
 		ok = True
 		for elem in self.getAll("out"):
-			if elem.isSwitchable() and elem.switchOn(False):
+			if elem.isSwitchable() and self.arbiter.force(elem, False, "network", "Switch off all"):
 				self.logger.warning("Fail to switch off '%s'",elem.id)
 				ok = False
 		return ok
