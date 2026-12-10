@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.7 - 2026-12-10
 ### Improvement
 * Core : Planner strategy (`class: planner`). Plans when to run each scheduled device to pay the least : cheapest time slots before the deadline, solar surplus forecast from the history counted at the sell price, grid power limit, `minDurationOn` respected. Works with any contract, no EMHASS or Internet needed. The base strategy now evaluates with the cycle time (simulated or not) instead of the wall clock.
 * Core : Arbiter. Strategies only send requests ; the arbiter is the only one which gives orders to devices. At the end of each cycle it resolves conflicts between strategies (the first of `server.strategies` wins), switches on by device priority within the power margin whatever the strategy, and retries persistent requests (like the end of off-peak period) until constraints allow them. Safety (over-load, constraints, feedback regulation) stays immediate, through the arbiter.

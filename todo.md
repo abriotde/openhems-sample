@@ -110,4 +110,8 @@ Devices can stay disabled after an overload (src/openhems/server.py:213). A devi
 EMHASS can switch off other strategies' devices (src/openhems/modules/energy_strategy/emhass_strategy.py:122). With no plan, it calls network.switchOffAll().
 The optimization reruns every cycle while anything is scheduled (src/openhems/modules/energy_strategy/energy_strategy.py:164). self.deferables is emptied before the comparison, so everything always looks new.
 
+
+
+
 * Next I'd suggest adding a live solar-surplus reaction on top of the plan, or a page to show the plan.
+* Use of pulp (LP modeler)

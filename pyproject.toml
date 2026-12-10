@@ -1,6 +1,6 @@
 [project]
 name = "openhems"
-version = "0.3.6"
+version = "0.3.7"
 dynamic = [
 	# "version" # , "description"
 ]
@@ -41,14 +41,14 @@ dependencies = [
 	'numpy',
 	'plotly',
 	'scikit-learn',
-	'skforecast',
+	'skforecast>=0.19.1,<0.23', # Upper bound required by EMHASS
 	'pvlib',
 	'beautifulsoup4',
 	'protobuf',
 	'pandas',
 	'scipy',
 	'h5py',
-	'pulp',
+	'pulp<4',
 	'quart', # Imported by EMHASS (api_auth)
 	"streamlit>=1.57.0",
 	"streamlit-monaco-yaml>=0.2.0",
