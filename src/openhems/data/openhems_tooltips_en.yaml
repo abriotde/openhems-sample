@@ -1,6 +1,8 @@
 api:
   url: "HTTP url for Home-Assistant API. usually it should be http://127.0.0.1:8123/api"
   long_lived_token: "It's a Home-Assistant token (a long password) to generate on Home-Assistant web pagei : Home-Assistant => User profile / Security / long lived token / Create token."
+  username: "Domoticz only : user name. Let empty if Domoticz trust the network of OpenHEMS."
+  password: "Domoticz only : user password."
   ssl_certificate: "A file path to the SSL certificate. For the moment it's not corectly managed"
 localization:
   latitude: "The home lattitude (usefull for solar-panel and wether predictions)"
@@ -16,7 +18,7 @@ server:
   logfile: "Log file path"
   loglevel: "Log level, (critical, error, warning, info, debug)"
   loopDelay: "Interval between two OpenHEMS loops. The shorter it is, the better the responsiveness but the higher the power consumption of Home-Assistant. Caution: Set it to a frequency higher than that of your sensors, especially that of the PublicPowerGrid."
-  network: "The way OpenHEMS access your home network. (availables are homeassistant and fake)".
+  network: "The way OpenHEMS access your home network. (availables are homeassistant, domoticz and fake)".
   strategies: "Define the algorithms used to control the home energy (offpeak, emhass, solarnosell)."
 network:
   nodes: "Configure your home nodes"

@@ -16,6 +16,14 @@
           "type": "string",
           "description": "Token d'accès permanent Home Assistant"
         },
+        "username": {
+          "type": "string",
+          "description": "Domoticz user name (Domoticz only)"
+        },
+        "password": {
+          "type": "string",
+          "description": "Domoticz password (Domoticz only)"
+        },
         "ssl_certificate": {
           "type": "string",
           "description": "Chemin ou contenu du certificat SSL (optionnel)"
@@ -110,9 +118,9 @@
         },
         "network": {
           "type": "string",
-          "enum": ["homeassistant", "fake"],
+          "enum": ["homeassistant", "domoticz", "fake"],
           "default": "homeassistant",
-          "description": "API used to get/set netwrk datas. Domoticz and Jeedom are not implemented yet."
+          "description": "API used to get/set netwrk datas. Jeedom is not implemented yet."
         },
         "strategies": {
           "type": "array",

@@ -1,6 +1,8 @@
 api:
   url: http://192.168.1.202:8123/api
   long_lived_token: ""
+  username: "" # Domoticz only
+  password: "" # Domoticz only
   ssl_certificate: /etc/letsencrypt/live/xxx/cert.pem
 localization:
   latitude: 48.430883803968456

@@ -2,6 +2,8 @@
 api:
   url: "URL HTTP pour l'API Home-Assistant. Généralement : http://127.0.0.1:8123/api"
   long_lived_token: "Jeton d'accès long durée Home-Assistant (à générer dans l'interface : Profil utilisateur → Sécurité → Créer un jeton)."
+  username: "Domoticz uniquement : nom d'utilisateur. Laisser vide si Domoticz fait confiance au réseau d'OpenHEMS."
+  password: "Domoticz uniquement : mot de passe de l'utilisateur."
   ssl_certificate: "Chemin du certificat SSL. Non géré correctement pour le moment."
 localization:
   latitude: "Latitude du domicile (utile pour les panneaux solaires et les prévisions météo)"
@@ -17,7 +19,7 @@ server:
   logfile: "Chemin du fichier de logs"
   loglevel: "Niveau de logs (critical, error, warning, info, debug)"
   loopDelay: "Intervalle entre deux cycles OpenHEMS. Un délai court améliore la réactivité, mais augmente la charge CPU."
-  network: "Mode de connexion au réseau domestique (options : homeassistant, fake)"
+  network: "Mode de connexion au réseau domestique (options : homeassistant, domoticz, fake)"
   strategies: "Algorithmes de gestion de l'énergie (offpeak, emhass, solarnosell, etc.)."
 network:
   nodes: "Configuration des nœuds domestiques"

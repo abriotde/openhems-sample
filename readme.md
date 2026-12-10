@@ -199,7 +199,7 @@ We are expected to add soon the following features. We need beta-tester for thos
 
 :x: Variable switch support (like solar router, wall-box)\
 :x: Works with hybrid and standard inverters\
-:x: Domoticz integration (a embryo exist)\
+:x: Domoticz integration (a first driver exists: `server.network: domoticz`, never tested on a real Domoticz)\
 :x: Jeedom integration\
 :x: Dynamic tariffs (a draft exist)\
 :x: Vehicle-to-grid\
