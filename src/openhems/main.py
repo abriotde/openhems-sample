@@ -20,6 +20,7 @@ sys.path.append(str(openhemsPath))
 # pylint: disable=wrong-import-position
 from openhems.modules.network.driver.home_assistant_api import HomeAssistantAPI
 from openhems.modules.network.driver.domoticz_api import DomoticzAPI
+from openhems.modules.network.driver.jeedom_api import JeedomAPI
 from openhems.modules.network.driver.fake_network import FakeNetwork
 from openhems.modules.network import Network, HomeStateUpdaterException
 from openhems.unix_socket_server import UnixSocketServer
@@ -47,6 +48,9 @@ class OpenHEMSApplication:
 		elif networkSource=="domoticz":
 			logger.info("Network: DomoticzAPI")
 			networkUpdater = DomoticzAPI(configurator)
+		elif networkSource=="jeedom":
+			logger.info("Network: JeedomAPI")
+			networkUpdater = JeedomAPI(configurator)
 		elif networkSource=="fake":
 			logger.info("Network: FakeNetwork")
 			networkUpdater = FakeNetwork(configurator)

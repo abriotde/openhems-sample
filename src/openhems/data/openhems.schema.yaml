@@ -14,7 +14,7 @@
         },
         "long_lived_token": {
           "type": "string",
-          "description": "Token d'accès permanent Home Assistant"
+          "description": "Token d'accès permanent Home Assistant (ou clé API Jeedom)"
         },
         "username": {
           "type": "string",
@@ -118,9 +118,9 @@
         },
         "network": {
           "type": "string",
-          "enum": ["homeassistant", "domoticz", "fake"],
+          "enum": ["homeassistant", "domoticz", "jeedom", "fake"],
           "default": "homeassistant",
-          "description": "API used to get/set netwrk datas. Jeedom is not implemented yet."
+          "description": "API used to get/set netwrk datas."
         },
         "strategies": {
           "type": "array",

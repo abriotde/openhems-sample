@@ -9,34 +9,23 @@ In the configuration, a device is referenced by it's name (exp: "Water heater")
 Need Domoticz 2023.2 or newer.
 """
 
-import re
-import time
 import json
 import requests
-from openhems.modules.network import (
-	HomeStateUpdater, HomeStateUpdaterException
-)
-from openhems.modules.network.feeder import Feeder, SourceFeeder, ConstFeeder
+from openhems.modules.network import HomeStateUpdaterException
 from openhems.modules.util.cast_utility import CastUtililty, CastException
 from openhems.modules.util.configuration_manager import ConfigurationManager, ConfigurationException
+from openhems.modules.network.driver.polling_api import PollingAPI
 
-# First number of a value with unit. Exp: "-12.5 Watt", "55%"
-REGEXP_NUMBER = re.compile(r"^\s*(-?[0-9]+(?:\.[0-9]+)?)")
 # Commands used by notify() : Do not notify their errors (infinite loop).
 NOTIFY_COMMANDS = ["sendnotification", "addlogmessage"]
 
-class DomoticzAPI(HomeStateUpdater):
+class DomoticzAPI(PollingAPI):
 	"""
 	This HomeStateUpdater is based on Domoticz software.
 	It access to this by the JSON API using URL and user/password (or access token).
-
-	Other home automation software which could be supported:
-	* Jeedom/Nextdom : PHP implementation
-	https://doc.jeedom.com/fr_FR/core/4.2/api_http
-
-	* OpenHAB : Java implementation
-	https://www.openhab.org/docs/configuration/restdocs.html
 	"""
+	SOFTWARE = "Domoticz"
+
 	def __init__(self, conf:ConfigurationManager) -> None:
 		super().__init__(conf)
 		url = conf.get("api.url").rstrip("/")
@@ -45,10 +34,6 @@ class DomoticzAPI(HomeStateUpdater):
 		self.username = conf.get("api.username")
 		self.password = conf.get("api.password")
 		self.token = conf.get("api.long_lived_token")
-		self.cachedIds = {}
-		# Time to sleep after wrong Domoticz call
-		self.sleepDurationOnerror = 2
-		self.network = None
 		self.devices = {} # idx => device
 		self.names = {} # name => list of idx
 
@@ -56,13 +41,13 @@ class DomoticzAPI(HomeStateUpdater):
 		"""
 		Get all devices known by Domoticz
 		"""
-		self.devices = self._getAllDevices()
+		self.devices = self._fetchAll()
 		self.names = {}
 		for idx, device in self.devices.items():
 			self.names.setdefault(device.get("Name"), []).append(idx)
 		self.network = network
 
-	def _getAllDevices(self) -> dict:
+	def _fetchAll(self) -> dict:
 		"""
 		Return all used devices, indexed by idx.
 		"""
@@ -75,7 +60,7 @@ class DomoticzAPI(HomeStateUpdater):
 			)
 		return {str(device["idx"]): device for device in response.get("result", [])}
 
-	def _getIdx(self, nameid):
+	def _find(self, nameid):
 		"""
 		Return the idx of a device from it's name or "idx:<number>".
 		Return None if there is no such device.
@@ -93,38 +78,13 @@ class DomoticzAPI(HomeStateUpdater):
 				+", ".join("idx:"+idx for idx in matches))
 		return matches[0] if matches else None
 
-	def getFeeder(self, value,
-			   *, expectedType=None, defaultValue=None, nameid="", node=None
-			   ) -> Feeder:
-		"""
-		Return a feeder considering
-		 if the "value" can be a Domoticz device name or "idx:<number>".
-		 Otherwise, it consider it as constant.
-		"""
-		del nameid, node
-		feeder = None
-		if value is not None:
-			if isinstance(value, str) and self._getIdx(value) is not None:
-				self.logger.debug("SourceFeeder(%s)", value)
-				feeder = SourceFeeder(value, self, expectedType)
-			else:
-				if expectedType=="bool" and isinstance(value, str):
-					# Any string is a valid bool: a typo would be silently considered as "off".
-					raise ConfigurationException(f"Unknown Domoticz device '{value}'.")
-				feeder = ConstFeeder(value, None, expectedType)
-		elif defaultValue is not None:
-			feeder = ConstFeeder(defaultValue, None, expectedType)
-		return feeder
+	def _fetchOne(self, deviceId):
+		response = self.callAPI("getdevices", {"rid": deviceId})
+		if response.get("status") == "OK" and response.get("result"):
+			return response["result"][0]
+		return None
 
-	def registerEntity(self, nameid, typename):
-		"""
-		Register a Domoticz device for the cache.
-		"""
-		if self.cachedIds.get(nameid, None) is None:
-			self.cachedIds[nameid] = [None, typename]
-
-	@staticmethod
-	def _readValue(device, typename):
+	def _readValue(self, device, typename):
 		"""
 		Extract from a Domoticz device the value according to the expected type.
 		Domoticz return values with units, and not always on the same key.
@@ -146,106 +106,35 @@ class DomoticzAPI(HomeStateUpdater):
 		if usage.endswith("Watt"):
 			# Instant power: For energy meters, "Data" is the total energy.
 			# P1 Smart Meter also give the power returned to the grid.
-			value = (DomoticzAPI._toNumber(usage)
-				- DomoticzAPI._toNumber(device.get("UsageDeliv", "0")))
+			value = (self._toNumber(usage)
+				- self._toNumber(device.get("UsageDeliv", "0")))
 		elif "Temp" in device:
-			value = DomoticzAPI._toNumber(device["Temp"])
+			value = self._toNumber(device["Temp"])
 		else:
-			value = DomoticzAPI._toNumber(data)
+			value = self._toNumber(data)
 		return CastUtililty.toType(typename, value)
-
-	@staticmethod
-	def _toNumber(value) -> float:
-		"""
-		Convert a value with an optional unit to a number.
-		"""
-		match = REGEXP_NUMBER.match(str(value))
-		if match is None:
-			raise CastException(f"No number in value '{value}'", 0)
-		return float(match[1])
-
-	def _toValue(self, nameid, device, typename):
-		"""
-		Same as _readValue() but raise HomeStateUpdaterException.
-		"""
-		try:
-			return self._readValue(device, typename)
-		except CastException as e:
-			raise HomeStateUpdaterException(
-				"Domoticz device '"+nameid+"' : "+e.message, e.defaultValue
-			) from e
-
-	def _getDevice(self, nameid) -> dict:
-		"""
-		Return the current state of one device.
-		"""
-		idx = self._getIdx(nameid)
-		if idx is not None:
-			response = self.callAPI("getdevices", {"rid": idx})
-			if response.get("status") == "OK" and response.get("result"):
-				return response["result"][0]
-		raise HomeStateUpdaterException(f"Unable to get Domoticz device '{nameid}'.")
-
-	def getEntityValue(self, entityId):
-		"""
-		Return a device value from its name or "idx:<number>"
-		 (Without cache and not limited to a pre-selected devices)
-		"""
-		entity = self.cachedIds.get(entityId, None)
-		if entity is not None and entity[0] is not None:
-			return entity[0]
-		typename = entity[1] if entity is not None else None
-		return self._toValue(entityId, self._getDevice(entityId), typename)
-
-	def updateNetwork(self, cycleDuration:int=30, now=None):
-		"""
-		Update network, but as we ever know it's architecture,
-		 we just have to update few values.
-		"""
-		super().updateNetwork(cycleDuration, now)
-		if len(self.cachedIds) == 0:
-			self.logger.warning("DomoticzAPI.updateNetwork() : "
-				"No entities to update.")
-			return True
-		devices = self._getAllDevices()
-		for nameid, cache in self.cachedIds.items():
-			device = devices.get(self._getIdx(nameid))
-			if device is None:
-				raise HomeStateUpdaterException(f"Domoticz device '{nameid}' disappeared.")
-			cache[0] = self._toValue(nameid, device, cache[1])
-			self.logger.info("DomoticzAPI.updateNetwork(%s) = %s", nameid, cache[0])
-		return True
 
 	def listComponents(self):
 		"""
 		Return Domoticz devices names list (Used by the configuration assistant).
 		Homonyms are returned as "idx:<number>".
 		"""
-		devices = self._getAllDevices()
+		devices = self._fetchAll()
 		names = [device.get("Name") for device in devices.values()]
 		return [
 			device.get("Name") if names.count(device.get("Name"))==1 else "idx:"+idx
 			for idx, device in devices.items()
 		]
 
-	def switchOn(self, isOn, node):
-		"""
-		return: True if the switch is after on, False else
-		"""
-		rIsOn = node.isOn()
-		if isOn!=rIsOn and node.isSwitchable():
-			self.logger.debug("switchOn(%s, %s)", isOn, node)
-			expectStr = "On" if isOn else "Off"
-			# pylint: disable=protected-access
-			nameid = node._isOn.getNameId() # (Should do in an other way?)
-			response = self.callAPI("switchlight",
-				{"idx": self._getIdx(nameid), "switchcmd": expectStr})
-			if response.get("status") != "OK":
-				self.logger.warning("Fail to switch %s '%s' : %s",
-					expectStr, nameid, response.get("message", ""))
-				return not isOn
-			return isOn
-		return rIsOn
+	def _sendSwitch(self, nameid, isOn):
+		order = "On" if isOn else "Off"
+		response = self.callAPI("switchlight",
+			{"idx": self._find(nameid), "switchcmd": order})
+		if response.get("status") != "OK":
+			self.logger.warning("Fail to switch %s '%s' : %s",
+				order, nameid, response.get("message", ""))
+			return False
+		return True
 
 	def notify(self, message):
 		"""
@@ -297,15 +186,11 @@ class DomoticzAPI(HomeStateUpdater):
 			errMsg = errCodeMsg.get(response.status_code, "Request Get Error")
 			errMsg = f"{errMsg} ({self.apiUrl}, {command}) : status_code={response.status_code}"
 			self.logger.error(errMsg)
-			# Maybe is the server overload,
-			# overwise it's better to slow down to avoid useless
-			# infinite loop on errors.
-			time.sleep(self.sleepDurationOnerror)
-			self.sleepDurationOnerror = min(self.sleepDurationOnerror*2, 64)
+			self._slowDown()
 			if command not in NOTIFY_COMMANDS:
 				self.notify("Error callAPI() : "+errMsg)
 			return {}
-		self.sleepDurationOnerror = max(self.sleepDurationOnerror/2, 1)
+		self._speedUp()
 		try:  # Sometimes when there are connection problems we need to catch empty retrieved json
 			return response.json()
 		except (json.decoder.JSONDecodeError, requests.exceptions.JSONDecodeError):
