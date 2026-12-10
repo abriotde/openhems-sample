@@ -1,16 +1,21 @@
 """
 Utils classes for tests
 """
+import os
+import shutil
 import sys
+import tempfile
 import unittest
 import datetime
 import logging
 from pathlib import Path
+from unittest.mock import patch
 # pylint: disable=wrong-import-position, import-error
 ROOT_PATH = Path(__file__).parents[2]
 sys.path.append(str(ROOT_PATH / "src"))
 from openhems.main import OpenHEMSApplication
 from openhems.modules.util import DATETIME_PRINT_FORMAT
+from .fake_ha import FakeHA
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +45,23 @@ class TestStrategy(unittest.TestCase):
         self.app.server.loop(now)
         print("Network is : ", self.get_network())
         return self.nodes
+
+    def start_fake_ha(self, token="token", **switches):
+        """
+        Start a fake Home-Assistant and create a temporary directory, both removed after the test.
+        :param switches: name=power (W) of each switch
+        """
+        self._tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self._tmp)
+        env = patch.dict(os.environ, {"NO_PROXY": "127.0.0.1"})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("SUPERVISOR_TOKEN", None)  # would override api.url/token
+        self.ha = FakeHA(token=token)
+        for name, watts in switches.items():
+            self.ha.add_switch(name, watts=watts)
+        self.ha.start()
+        self.addCleanup(self.ha.stop)
 
     def loop(self, loop_delay=None, now=None):
         """

@@ -3,20 +3,17 @@
 History : power, prices and switching decisions are recorded in the database.
 Scenarios use the fake Home-Assistant (tests/utils/fake_ha.py), like test_fake_ha.py.
 """
-import os
-import shutil
 import sqlite3
 import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
-from unittest.mock import patch
 import yaml
 # pylint: disable=wrong-import-position, import-error
 sys.path.append(str(Path(__file__).parents[0]))
 import utils
-from utils.fake_ha import FakeHA, ha_config
+from utils.fake_ha import ha_config
 from openhems.modules.persistence import (
     SqliteRepository, EventDB, EventType, SampleDB, PriceDB, RecordDB
 )
@@ -139,16 +136,8 @@ class TestHistory(utils.TestStrategy):
     """Core + fake Home-Assistant: what is recorded while OpenHEMS runs."""
 
     def setUp(self):  # pylint: disable=invalid-name
-        self._tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self._tmp)
-        env = patch.dict(os.environ, {"NO_PROXY": "127.0.0.1"})
-        env.start()
-        self.addCleanup(env.stop)
-        os.environ.pop("SUPERVISOR_TOKEN", None)
-        self.ha = FakeHA(token="token")
-        self.ha.add_switch("car", watts=1800)
-        self.ha.start()
-        self.addCleanup(self.ha.stop)
+        """Start a fake Home-Assistant."""
+        self.start_fake_ha(car=1800)
 
     def conf(self, **db):
         """Configuration for self.ha, with the 'server.db' section 'db'."""
@@ -241,7 +230,8 @@ class TestHistory(utils.TestStrategy):
         old = len(self.repo().get_samples())
         self.assertGreater(old, 0)
         self.loop(now=NIGHT+timedelta(days=1))  # Less than the retention : all is kept
-        self.assertEqual(self.repo().get_samples(end=NIGHT+timedelta(seconds=30))[0].timestamp, NIGHT)
+        first = self.repo().get_samples(end=NIGHT+timedelta(seconds=30))[0]
+        self.assertEqual(first.timestamp, NIGHT)
         self.loop(now=NIGHT+timedelta(days=3))  # Older than 2 days are deleted
         samples = self.repo().get_samples(node="car")
         self.assertEqual([s.timestamp for s in samples],

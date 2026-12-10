@@ -16,6 +16,7 @@ It needs nothing external (no EMHASS, no Internet), but the history for the fore
 """
 import datetime
 import time
+from openhems.modules.network.feedback_switch import FeedbackSwitch
 from openhems.modules.network import Network, Switch
 from openhems.modules.persistence import OptimizationRun
 from openhems.modules.planner import (
@@ -74,13 +75,20 @@ class PlannerStrategy(EnergyStrategy):
 			return last[0]
 		return price
 
+	@staticmethod
+	def _isPlannable(node) -> bool:
+		"""
+		Only simple switches : feedback switches (and heating) regulate themselves.
+		"""
+		return isinstance(node, Switch) and not isinstance(node, FeedbackSwitch)
+
 	def _needs(self, now, firstSlotEnd):
 		"""
 		Scheduled devices, as needs for the planner.
 		"""
 		needs = []
 		for node in self.getNodes():
-			if type(node) is not Switch or not node.isScheduled():
+			if not self._isPlannable(node) or not node.isScheduled():
 				continue
 			schedule = node.getSchedule()
 			deadline = schedule.timeout if isinstance(schedule.timeout, datetime.datetime) else None
@@ -162,6 +170,6 @@ class PlannerStrategy(EnergyStrategy):
 		if self.plan is None:
 			return cycleDuration
 		for node in self.getNodes():
-			if type(node) is Switch:
+			if self._isPlannable(node):
 				self.switchSchedulable(node, self.plan.isOn(node.id, now))
 		return cycleDuration

@@ -3,10 +3,7 @@
 Planner : cost-based planning of scheduled devices (src/openhems/modules/planner), alone
 and as a strategy (src/openhems/modules/energy_strategy/planner_strategy.py).
 """
-import os
-import shutil
 import sys
-import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -15,7 +12,7 @@ import yaml
 # pylint: disable=wrong-import-position, import-error
 sys.path.append(str(Path(__file__).parents[0]))
 import utils
-from utils.fake_ha import FakeHA, ha_config
+from utils.fake_ha import ha_config
 from openhems.modules.persistence import SqliteRepository, SampleDB
 from openhems.modules.planner import (
     Slot, Need, HistoryProfile, buildSlots, selectSlots, makePlan
@@ -90,7 +87,7 @@ class TestMakePlan(unittest.TestCase):
         self.assertEqual(plan.periods("car"), [(T0, T0 + timedelta(hours=1))])
 
     def test_solar_surplus_is_cheaper(self):
-        """Solar surplus costs the sell price : the sunny slot is chosen, even if the price is higher."""
+        """Solar surplus costs the sell price : the sunny slot wins, even with a higher price."""
         slots = slots_from([0.1, 0.1, 0.2, 0.1], sells=[0.0, 0.0, 0.05, 0.0])
         slots[2].solar = 3000  # 3000 W of sun, nothing else consumed
         plan = makePlan(T0, [Need("car", 2000, HOUR)], slots, gridLimit=5000)
@@ -112,7 +109,8 @@ class TestMakePlan(unittest.TestCase):
         needs = [Need("heater", 2000, HOUR, priority=40), Need("car", 2000, HOUR, priority=50)]
         plan = makePlan(T0, needs, slots, gridLimit=3000)
         self.assertEqual(plan.periods("car"), [(T0, T0 + timedelta(hours=1))])  # Priority
-        self.assertEqual(plan.periods("heater"), [(T0 + timedelta(hours=1), T0 + timedelta(hours=2))])
+        self.assertEqual(plan.periods("heater"),
+            [(T0 + timedelta(hours=1), T0 + timedelta(hours=2))])
         slots[0].base = 2000  # Others consumers : only 1000 W left in the first slot
         plan = makePlan(T0, needs, slots, gridLimit=3000)
         self.assertNotIn(T0, [start for start, _ in plan.periods("car")])
@@ -135,7 +133,8 @@ class TestMakePlan(unittest.TestCase):
 
     def test_build_slots(self):
         """Slots are aligned on the clock and priced at their middle."""
-        buy = lambda t: 0.1 if (t.hour>=22 or t.hour<6) else 0.2
+        def buy(when):
+            return 0.1 if (when.hour>=22 or when.hour<6) else 0.2
         slots = buildSlots(datetime(2025, 4, 10, 21, 40), 2, 30, buy, lambda t: 0.0)
         self.assertEqual([s.start for s in slots], [
             datetime(2025, 4, 10, 21, 30), datetime(2025, 4, 10, 22, 0),
@@ -175,16 +174,8 @@ class TestPlannerStrategy(utils.TestStrategy):
     """The strategy with the core and the fake Home-Assistant."""
 
     def setUp(self):  # pylint: disable=invalid-name
-        self._tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self._tmp)
-        env = patch.dict(os.environ, {"NO_PROXY": "127.0.0.1"})
-        env.start()
-        self.addCleanup(env.stop)
-        os.environ.pop("SUPERVISOR_TOKEN", None)
-        self.ha = FakeHA(token="token")
-        self.ha.add_switch("car", watts=2000)
-        self.ha.start()
-        self.addCleanup(self.ha.stop)
+        """Start a fake Home-Assistant."""
+        self.start_fake_ha(car=2000)
 
     def start(self, now, constraints=None, **params):
         """Init OpenHEMS with the planner (Offpeak 22h-6h : 0.1, else 0.2) and a car."""
@@ -199,7 +190,7 @@ class TestPlannerStrategy(utils.TestStrategy):
         return self.app.server.strategies[0]
 
     def test_waits_for_offpeak(self):
-        """The car, scheduled 1 hour at 18:00, waits for off-peak hours and is switched off after."""
+        """The car, scheduled 1 hour at 18:00, waits for off-peak hours, then is switched off."""
         self.start(T0)
         self.set_nodes_values(["car"], scheduled_durations=[HOUR],
             scheduled_timeout=[datetime(2025, 4, 11, 7, 0)])

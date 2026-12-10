@@ -139,7 +139,48 @@ def buildSlots(now, horizonHours, slotMinutes, buyPrice, sellPrice):
 	return slots
 
 
-def selectSlots(costs, allowed, count, minRun=1, startPenalty=0.0, wasOn=False):
+def _addSlot(best, slotCost, startPenalty):
+	"""
+	One step of selectSlots() : decide if the next slot is chosen or not.
+	:param best: best[j][r] = lowest cost with j slots chosen, r = 0 if the previous is off,
+	  else its run length (capped to the minimal one)
+	:param slotCost: cost of this slot, None if it is not allowed
+	:return: (new best, origin) with origin[j][r] = (previous j, previous r, was chosen)
+	"""
+	count = len(best) - 1
+	run = len(best[0]) - 1
+	new = [[INFINITY] * (run + 1) for _ in range(count + 1)]
+	origin = [[None] * (run + 1) for _ in range(count + 1)]
+	for j, row in enumerate(best):
+		for r, cost in enumerate(row):
+			if cost==INFINITY:
+				continue
+			if (r==0 or r>=run) and cost<new[j][0]: # Off : a run must be complete
+				new[j][0] = cost
+				origin[j][0] = (j, r, False)
+			if j<count and slotCost is not None: # On
+				nextRun = 1 if r==0 else min(r + 1, run)
+				newCost = cost + slotCost + (startPenalty if r==0 else 0.0)
+				if newCost<new[j + 1][nextRun]:
+					new[j + 1][nextRun] = newCost
+					origin[j + 1][nextRun] = (j, r, True)
+	return new, origin
+
+
+def _backtrack(choices, count, run):
+	"""
+	:return: sorted indexes of the chosen slots, from the choices done at each step.
+	"""
+	chosen = []
+	j, r = count, run
+	for i in range(len(choices) - 1, -1, -1):
+		j, r, isChosen = choices[i][j][r]
+		if isChosen:
+			chosen.append(i)
+	return sorted(chosen)
+
+
+def selectSlots(costs, allowed, count, minRun=1, *, startPenalty=0.0, wasOn=False):
 	"""
 	Choose `count` slots, the cheapest, among the allowed ones.
 	Every run of consecutive chosen slots has at least `minRun` slots
@@ -148,46 +189,60 @@ def selectSlots(costs, allowed, count, minRun=1, startPenalty=0.0, wasOn=False):
 	Dynamic programming, so the result is the real optimum.
 	:return: sorted list of slot indexes
 	"""
-	n = len(costs)
-	feasible = [i for i in range(n) if allowed[i]]
+	feasible = [i for i in range(len(costs)) if allowed[i]]
 	if count<=0:
 		return []
 	if len(feasible)<=count: # Not enough room : take all we can
 		return feasible
 	run = min(max(minRun, 1), count) # Run length needed to be allowed to stop
-	# state (j, r) : j slots chosen, r = 0 if the previous is off, else its run length (max `run`)
-	best = [[INFINITY] * (run + 1) for _ in range(count + 1)]
+	best = [[INFINITY] * (run + 1) for _ in range(count + 1)] # See _addSlot()
 	best[0][run if wasOn else 0] = 0.0
-	choices = [] # choices[i][j][r] = (previous j, previous r, was chosen)
-	for i in range(n):
-		new = [[INFINITY] * (run + 1) for _ in range(count + 1)]
-		origin = [[None] * (run + 1) for _ in range(count + 1)]
-		for j in range(count + 1):
-			for r in range(run + 1):
-				cost = best[j][r]
-				if cost==INFINITY:
-					continue
-				if (r==0 or r>=run) and cost<new[j][0]: # Off : a run must be complete
-					new[j][0] = cost
-					origin[j][0] = (j, r, False)
-				if j<count and allowed[i]: # On
-					nextRun = 1 if r==0 else min(r + 1, run)
-					newCost = cost + costs[i] + (startPenalty if r==0 and not (wasOn and i==0) else 0.0)
-					if newCost<new[j + 1][nextRun]:
-						new[j + 1][nextRun] = newCost
-						origin[j + 1][nextRun] = (j, r, True)
-		best = new
+	choices = []
+	for i, cost in enumerate(costs):
+		best, origin = _addSlot(best, cost if allowed[i] else None,
+			0.0 if wasOn and i==0 else startPenalty)
 		choices.append(origin)
 	end = min((r for r in range(run + 1) if r==0 or r>=run), key=lambda r: best[count][r])
 	if best[count][end]==INFINITY: # Impossible with this run length : ignore it.
 		return sorted(sorted(feasible, key=lambda i: costs[i])[:count])
-	chosen = []
-	j, r = count, end
-	for i in range(n - 1, -1, -1):
-		j, r, isChosen = choices[i][j][r]
-		if isChosen:
-			chosen.append(i)
-	return sorted(chosen)
+	return _backtrack(choices, count, end)
+
+
+def _slotCosts(now, need, slots, capacity, surplus):
+	"""
+	:return: (cost of running the need in each slot, is it possible in each slot)
+	"""
+	costs = []
+	allowed = []
+	for i, slot in enumerate(slots):
+		left = (slot.end - max(now, slot.start)).total_seconds()
+		inTime = need.deadline is None or slot.end<=need.deadline
+		allowed.append(left>=slot.seconds/2 and inTime and capacity[i]>=need.power)
+		solar = min(need.power, surplus[i])
+		price = (solar * slot.sell + (need.power - solar) * slot.buy) / need.power \
+			if need.power>0 else 0.0
+		# i * 1e-9 : with the same prices, the sooner is the better.
+		costs.append(price * need.power / 1000 * slot.seconds / 3600 + i * 1e-9)
+	return costs, allowed
+
+
+def _planNeed(now, need, slots, capacity, surplus, *, startPenalty) -> NodePlan:
+	"""
+	Plan one need, and remove what it uses from capacity and surplus.
+	"""
+	costs, allowed = _slotCosts(now, need, slots, capacity, surplus)
+	slotSeconds = slots[0].seconds
+	chosen = selectSlots(costs, allowed, math.ceil(need.duration / slotSeconds),
+		minRun=math.ceil(need.minRun / slotSeconds) if need.minRun else 1,
+		startPenalty=startPenalty, wasOn=need.isOn)
+	on = [False] * len(slots)
+	for i in chosen:
+		on[i] = True
+		capacity[i] -= need.power
+		surplus[i] = max(0.0, surplus[i] - need.power)
+	missing = max(0, need.duration - int(len(chosen) * slotSeconds))
+	return NodePlan(need.id, on, sum((costs[i] for i in chosen), 0.0),
+		len(chosen) * slotSeconds * need.power / 3600000, missing)
 
 
 def makePlan(now, needs, slots, gridLimit, startPenalty=0.0) -> Plan:
@@ -204,30 +259,6 @@ def makePlan(now, needs, slots, gridLimit, startPenalty=0.0) -> Plan:
 	capacity = [gridLimit - slot.base + slot.solar for slot in slots] # W for planned devices
 	surplus = [max(0.0, slot.solar - slot.base) for slot in slots] # W of solar not used
 	for need in sorted(needs, key=lambda n: -n.priority):
-		costs = []
-		allowed = []
-		for i, slot in enumerate(slots):
-			left = (slot.end - max(now, slot.start)).total_seconds()
-			inTime = need.deadline is None or slot.end<=need.deadline
-			allowed.append(left>=slot.seconds/2 and inTime and capacity[i]>=need.power)
-			solar = min(need.power, surplus[i])
-			price = (solar * slot.sell + (need.power - solar) * slot.buy) / need.power \
-				if need.power>0 else 0.0
-			# i * 1e-9 : with the same prices, the sooner is the better.
-			costs.append(price * need.power / 1000 * slot.seconds / 3600 + i * 1e-9)
-		slotSeconds = slots[0].seconds
-		count = math.ceil(need.duration / slotSeconds)
-		chosen = selectSlots(costs, allowed, count,
-			minRun=math.ceil(need.minRun / slotSeconds) if need.minRun else 1,
-			startPenalty=startPenalty, wasOn=need.isOn)
-		on = [False] * len(slots)
-		cost = 0.0
-		for i in chosen:
-			on[i] = True
-			cost += costs[i]
-			capacity[i] -= need.power
-			surplus[i] = max(0.0, surplus[i] - need.power)
-		missing = max(0, need.duration - int(len(chosen) * slotSeconds))
-		plan.nodes[need.id] = NodePlan(need.id, on, cost,
-			len(chosen) * slotSeconds * need.power / 3600000, missing)
+		plan.nodes[need.id] = _planNeed(now, need, slots, capacity, surplus,
+			startPenalty=startPenalty)
 	return plan

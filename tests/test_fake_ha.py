@@ -3,10 +3,7 @@
 OpenHEMS against a fake Home-Assistant (tests/utils/fake_ha.py): no real HA, no Internet.
 Scenarios: L5-test/functional.feature (tags @T-FAKEHA-2 ... @T-FAKEHA-9).
 """
-import os
-import shutil
 import sys
-import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +12,7 @@ import yaml
 # pylint: disable=wrong-import-position, import-error
 sys.path.append(str(Path(__file__).parents[0]))
 import utils
-from utils.fake_ha import FakeHA, ha_config
+from utils.fake_ha import ha_config
 from openhems.modules.network import HomeStateUpdaterException
 from openhems.modules.energy_strategy.energy_strategy import EnergyStrategy
 
@@ -26,17 +23,8 @@ class TestFakeHA(utils.TestStrategy):
     """OpenHEMS core + HomeAssistantAPI driver against FakeHA."""
 
     def setUp(self):  # pylint: disable=invalid-name
-        """Start a fake Home-Assistant with one switch."""
-        self._tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self._tmp)
-        env = patch.dict(os.environ, {"NO_PROXY": "127.0.0.1"})
-        env.start()
-        self.addCleanup(env.stop)
-        os.environ.pop("SUPERVISOR_TOKEN", None)  # would override api.url/token
-        self.ha = FakeHA(token=SECRET)
-        self.ha.add_switch("car", watts=1800)
-        self.ha.start()
-        self.addCleanup(self.ha.stop)
+        """Start a fake Home-Assistant."""
+        self.start_fake_ha(token=SECRET, car=1800)
 
     def conf(self, **kwargs):
         """Write the configuration for self.ha and return its path."""
@@ -142,6 +130,7 @@ class TestFakeHA(utils.TestStrategy):
         network.updateStates()
         # Only apply() is tested: EMHASS (and its Home-Assistant) is not needed.
         strategy = EmhassStrategy.__new__(EmhassStrategy)
+        # Initialize the base class only. pylint: disable-next=unnecessary-dunder-call
         EnergyStrategy.__init__(strategy, "emhass", network)
         strategy._data = None  # pylint: disable=protected-access
         strategy.timezone = pytz.utc

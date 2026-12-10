@@ -122,7 +122,8 @@ class Arbiter:
 			node, on, source, reason, register, persistent, self._seq))
 		return True
 
-	def force(self, node, on:bool, source:str, reason:str=None, register:bool=None):
+	def force(self, node, on:bool, source:str, reason:str=None, *,
+			  register:bool=None):
 		"""
 		Order executed immediately, for safety (over-load, constraints, regulation...)
 		:return: the state of the node after (like Node.switchOn())

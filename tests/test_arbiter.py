@@ -4,18 +4,14 @@ The arbiter is the only one which gives orders to devices :
 strategies only send requests (see src/openhems/modules/arbiter/arbiter.py).
 Scenarios use the fake Home-Assistant (tests/utils/fake_ha.py).
 """
-import os
-import shutil
 import sys
-import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
 # pylint: disable=wrong-import-position, import-error
 sys.path.append(str(Path(__file__).parents[0]))
 import utils
-from utils.fake_ha import FakeHA, ha_config
+from utils.fake_ha import ha_config
 
 NIGHT = datetime(2025, 4, 10, 23, 0, 0)  # Off-peak (22h-6h)
 
@@ -39,17 +35,8 @@ class TestArbiter(utils.TestStrategy):
     """OpenHEMS core + fake Home-Assistant."""
 
     def setUp(self):  # pylint: disable=invalid-name
-        self._tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self._tmp)
-        env = patch.dict(os.environ, {"NO_PROXY": "127.0.0.1"})
-        env.start()
-        self.addCleanup(env.stop)
-        os.environ.pop("SUPERVISOR_TOKEN", None)
-        self.ha = FakeHA(token="token")
-        self.ha.add_switch("car", watts=2000)
-        self.ha.add_switch("heater", watts=2000)
-        self.ha.start()
-        self.addCleanup(self.ha.stop)
+        """Start a fake Home-Assistant."""
+        self.start_fake_ha(car=2000, heater=2000)
 
     def start(self, nodes, strategies, now=NIGHT):
         """Init OpenHEMS with this nodes and strategies, return its arbiter."""
@@ -78,7 +65,7 @@ class TestArbiter(utils.TestStrategy):
         self.assertIn("power margin", refused[0].why)
 
     def test_first_strategy_has_precedence(self):
-        """When two sources disagree about a device, the first strategy of the configuration wins."""
+        """If two sources disagree about a device, the first strategy of the configuration wins."""
         arbiter = self.start([switch("car", "first", 50)],
             [{"class": "offpeak", "id": "first"}, {"class": "offpeak", "id": "second"}])
         network = self.get_network()
@@ -104,7 +91,8 @@ class TestArbiter(utils.TestStrategy):
 
     def test_last_request_of_a_source_wins(self):
         """A source can change its mind during the cycle."""
-        arbiter = self.start([switch("car", "offpeak", 50)], [{"class": "offpeak", "id": "offpeak"}])
+        arbiter = self.start([switch("car", "offpeak", 50)],
+            [{"class": "offpeak", "id": "offpeak"}])
         car = self.nodes["car"]
         arbiter.submit(car, False, "offpeak")
         arbiter.submit(car, True, "offpeak")
@@ -113,7 +101,8 @@ class TestArbiter(utils.TestStrategy):
 
     def test_deactivated_device_is_not_switched_on(self):
         """A device deactivated for security is never switched on."""
-        arbiter = self.start([switch("car", "offpeak", 50)], [{"class": "offpeak", "id": "offpeak"}])
+        arbiter = self.start([switch("car", "offpeak", 50)],
+            [{"class": "offpeak", "id": "offpeak"}])
         car = self.nodes["car"]
         car.setActivate(False)
         arbiter.submit(car, True, "offpeak")
@@ -123,7 +112,8 @@ class TestArbiter(utils.TestStrategy):
 
     def test_refused_request_is_forgotten_unless_persistent(self):
         """A refused request is not kept, a persistent one is retried until accepted."""
-        arbiter = self.start([switch("car", "offpeak", 50)], [{"class": "offpeak", "id": "offpeak"}])
+        arbiter = self.start([switch("car", "offpeak", 50)],
+            [{"class": "offpeak", "id": "offpeak"}])
         car = self.nodes["car"]
         self.ha.base_load = 4500  # 6000 - 4500 - 1000 = 500 W : not enough for the car
         self.new_cycle()

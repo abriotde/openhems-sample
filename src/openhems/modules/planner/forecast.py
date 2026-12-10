@@ -26,6 +26,21 @@ class HistoryProfile:
 	def _key(self, when):
 		return (when.hour * 60 + when.minute) // self.slotMinutes
 
+	def _measures(self, rows):
+		"""
+		:param rows: samples recorded at the same time
+		:return: list of ("solar"|"base", power) which can be computed from them.
+		"""
+		grid = sum(s.power for s in rows if s.kind==self.GRID)
+		solar = sum(s.power for s in rows if s.kind==self.SOLAR)
+		devices = sum(s.power for s in rows if s.kind in self.DEVICES)
+		measures = []
+		if any(s.kind==self.SOLAR for s in rows):
+			measures.append(("solar", solar))
+		if any(s.kind==self.GRID for s in rows):
+			measures.append(("base", max(0.0, grid + solar - devices)))
+		return measures
+
 	def fit(self, repository, now, days:int=7):
 		"""
 		Learn from the samples of the last `days` days.
@@ -40,20 +55,12 @@ class HistoryProfile:
 		for sample in samples:
 			if sample.power is not None:
 				byTime.setdefault(sample.timestamp, []).append(sample)
-		sums = {}
+		values = {}
 		for when, rows in byTime.items():
-			grid = sum(s.power for s in rows if s.kind==self.GRID)
-			solar = sum(s.power for s in rows if s.kind==self.SOLAR)
-			devices = sum(s.power for s in rows if s.kind in self.DEVICES)
-			key = self._key(when)
-			if any(s.kind==self.SOLAR for s in rows):
-				total, count = sums.setdefault(("solar", key), [0.0, 0])
-				sums[("solar", key)] = [total + solar, count + 1]
-			if any(s.kind==self.GRID for s in rows):
-				total, count = sums.setdefault(("base", key), [0.0, 0])
-				sums[("base", key)] = [total + max(0.0, grid + solar - devices), count + 1]
-		for (kind, key), (total, count) in sums.items():
-			(self._solar if kind=="solar" else self._base)[key] = total / count
+			for kind, value in self._measures(rows):
+				values.setdefault((kind, self._key(when)), []).append(value)
+		for (kind, key), samples in values.items():
+			(self._solar if kind=="solar" else self._base)[key] = sum(samples) / len(samples)
 		return self
 
 	def solar(self, when):

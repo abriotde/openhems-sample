@@ -8,7 +8,7 @@ It's inspired by https://github.com/jmcollin78/solar_optimizer.git
 #TODO: RunOk - InProd : 4/6
 """
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from openhems.modules.network.network import Network
 from openhems.modules.util import ConfigurationManager
 from .optimization_algorithm import OptimizationAlgorithm, Algorithme
