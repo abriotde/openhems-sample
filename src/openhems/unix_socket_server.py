@@ -47,7 +47,7 @@ class UnixSocketServer:
         self.server.listen(1)
         self.thread = threading.Thread(target=self._accept_connections, daemon=True)
         self.thread.start()
-        self.logger.info(f"UnixSocketServer started on {self.socket_path}")
+        self.logger.info("UnixSocketServer started on %s", self.socket_path)
 
     def stop(self):
         """

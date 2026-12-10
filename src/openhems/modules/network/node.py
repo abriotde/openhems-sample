@@ -542,8 +542,8 @@ class Node:
 			server.getBDServer().raise_event(EventDB(
 				None, server.getTime(), EventType.SWITCH_ON if connect else EventType.SWITCH_OFF,
 				self.id, f"SWITCH({'on' if connect else 'off'})", source, reason))
-		# pylint: disable=broad-exception-caught
-		except Exception as e: # History is useful but never vital.
+		# History is useful but never vital.
+		except Exception as e: # pylint: disable=broad-exception-caught
 			logger.debug("Fail to record switch of '%s' : %s", self.id, e)
 
 	def switchOn(self, connect:bool, register:bool=None, reason:str=None) -> bool:
