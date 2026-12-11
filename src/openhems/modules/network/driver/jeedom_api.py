@@ -13,20 +13,20 @@ To switch on/off, we use the "action" commands linked to the state command.
 
 import json
 import requests
-from openhems.modules.network import HomeStateUpdaterException
+from openhems.modules.network import HomeStateUpdater, HomeStateUpdaterException
 from openhems.modules.util.cast_utility import CastUtililty, CastException
 from openhems.modules.util.configuration_manager import ConfigurationManager, ConfigurationException
-from openhems.modules.network.driver.polling_api import PollingAPI
 
 # Name used by Jeedom for equipments without object.
 NO_OBJECT = "Aucun"
 
-class JeedomAPI(PollingAPI):
+class JeedomAPI(HomeStateUpdater):
 	"""
 	This HomeStateUpdater is based on Jeedom (or Nextdom) software.
 	It access to this by the JSON-RPC API using URL and API key.
 	"""
 	SOFTWARE = "Jeedom"
+	VALUE_KEY = "currentValue"
 
 	def __init__(self, conf:ConfigurationManager) -> None:
 		super().__init__(conf)
@@ -168,12 +168,6 @@ class JeedomAPI(PollingAPI):
 			self.callAPI("message::add", {"type": "openhems", "message": message})
 		except HomeStateUpdaterException as e:
 			self.logger.error("Fail to notify : %s", e.message)
-
-	def getValue(self, entityId, key="currentValue"):
-		"""
-		Return a raw command attribute from its name or id
-		"""
-		return self._getDevice(entityId).get(key, None)
 
 	def callAPI(self, method: str, params:dict=None) -> dict:
 		"""

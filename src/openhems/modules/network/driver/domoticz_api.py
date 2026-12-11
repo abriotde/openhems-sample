@@ -11,20 +11,20 @@ Need Domoticz 2023.2 or newer.
 
 import json
 import requests
-from openhems.modules.network import HomeStateUpdaterException
+from openhems.modules.network import HomeStateUpdater, HomeStateUpdaterException
 from openhems.modules.util.cast_utility import CastUtililty, CastException
 from openhems.modules.util.configuration_manager import ConfigurationManager, ConfigurationException
-from openhems.modules.network.driver.polling_api import PollingAPI
 
 # Commands used by notify() : Do not notify their errors (infinite loop).
 NOTIFY_COMMANDS = ["sendnotification", "addlogmessage"]
 
-class DomoticzAPI(PollingAPI):
+class DomoticzAPI(HomeStateUpdater):
 	"""
 	This HomeStateUpdater is based on Domoticz software.
 	It access to this by the JSON API using URL and user/password (or access token).
 	"""
 	SOFTWARE = "Domoticz"
+	VALUE_KEY = "Data"
 
 	def __init__(self, conf:ConfigurationManager) -> None:
 		super().__init__(conf)
@@ -148,12 +148,6 @@ class DomoticzAPI(PollingAPI):
 			self.callAPI("sendnotification", {"subject": title, "body": message})
 		except HomeStateUpdaterException as e:
 			self.logger.error("Fail to notify : %s", e.message)
-
-	def getValue(self, entityId, key="Data"):
-		"""
-		Return a raw device attribute from its name or "idx:<number>"
-		"""
-		return self._getDevice(entityId).get(key, None)
 
 	def callAPI(self, command: str, params:dict=None) -> dict:
 		"""

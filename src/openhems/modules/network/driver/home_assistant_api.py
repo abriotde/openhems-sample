@@ -5,14 +5,12 @@ It access to this by the API using URL and long_lived_token
 """
 
 import os
-import time
 import json
 import requests
 from openhems.modules.network import (
 	HomeStateUpdater, HomeStateUpdaterException
 )
-from openhems.modules.network.feeder import Feeder, SourceFeeder, ConstFeeder
-from openhems.modules.util.cast_utility import CastUtililty, CastException
+from openhems.modules.util.cast_utility import CastUtililty
 from openhems.modules.util.configuration_manager import ConfigurationManager, ConfigurationException
 
 class HATypeExcetion(Exception):
@@ -28,6 +26,9 @@ class HomeAssistantAPI(HomeStateUpdater):
 	This HomeStateUpdater is based on home-Assistant software. 
 	It access to this by the API using URL and long_lived_token
 	"""
+	SOFTWARE = "HomeAssistant"
+	VALUE_KEY = "state"
+
 	def __init__(self, conf:ConfigurationManager) -> None:
 		super().__init__(conf)
 		self.token = os.getenv("SUPERVISOR_TOKEN") # Injected by Supervisor on Home-Assistant OS
@@ -36,108 +37,27 @@ class HomeAssistantAPI(HomeStateUpdater):
 			self.token = conf.get("api.long_lived_token")
 		else:
 			self.apiUrl = "http://supervisor/core/api"
-		self.cachedIds = {}
-		# Time to sleep after wrong HomeAssistant call
-		self.sleepDurationOnerror = 2
-		self.network = None
 		self.haElements = None
 
 	def initNetwork(self, network):
 		"""
 		Get all nodes according to Home-Assistants
 		"""
-		# print("HomeAssistant.initNetwork()")
-		response = self.callAPI("/states")
-		self.haElements = {}
-		for e in response:
-			# print(e)
-			entityId = e['entity_id']
-			self.haElements[entityId] = e
-			# print(entityId, e['state'], e['attributes'])
+		self.haElements = self._fetchAll()
 		self.network = network
-		# print("getHANodes() = ", self.haElements)
 
-	def getFeeder(self, value,
-			   *, expectedType=None, defaultValue=None, nameid="", node=None
-			   ) -> Feeder:
-		"""
-		Return a feeder considering
-		 if the "key" can be a Home-Assistant element id.
-		 Otherwise, it consider it as constant.
-		"""
-		del nameid, node
-		feeder = None
-		if value is not None:
-			if isinstance(value, str) and value in self.haElements:
-				self.logger.debug("SourceFeeder(%s)", value)
-				feeder = SourceFeeder(value, self, expectedType)
-			else:
-				# self.logger.debug("ConstFeeder(%s)", value)
-				feeder = ConstFeeder(value, None, expectedType)
-		elif defaultValue is not None:
-			feeder = ConstFeeder(defaultValue, None, expectedType)
-		else:
-			feeder = None
-		return feeder
+	def _fetchAll(self) -> dict:
+		return {e['entity_id']: e for e in self.callAPI("/states")}
 
-	def registerEntity(self, nameid, typename):
-		"""
-		Register a Home-Assistant entity for the cache.
-		"""
-		if self.cachedIds.get(nameid, None) is None:
-			self.cachedIds[nameid] = [None, typename]
+	def _fetchOne(self, deviceId):
+		response = self.callAPI("/states/"+deviceId)
+		return response if "state" in response else None
 
-	def getEntityValue(self, entityId):
-		"""
-		Return a entity value from its Id (Without cache and not limited to a pre-selected elements)
-		"""
-		entity = self.cachedIds.get(entityId, None)
-		if entity is not None and entity[0] is not None:
-			return entity[0]
-		response = self.callAPI("/states/"+entityId)
-		if response is not None:
-			val = response.get("state", None)
-			if entity is not None:
-				try:
-					val = CastUtililty.toType(entity[1], val)
-				except CastException as e:
-					raise HomeStateUpdaterException(e.message) from e
-			return val
-		return None
+	def _isDevice(self, value):
+		return value in self.haElements
 
-	def updateNetwork(self, cycleDuration:int=30, now=None):
-		"""
-		Update network, but as we ever know it's architecture,
-		 we just have to update few values.
-		"""
-		super().updateNetwork(cycleDuration, now)
-		if len(self.cachedIds) == 0:
-			self.logger.warning("HomeAssistantAPI.updateNetwork() : "
-				"No entities to update.")
-			return True
-		response = self.callAPI("/states")
-		for e in response:
-			# print(e)
-			entityId = e['entity_id']
-			if entityId in self.cachedIds:
-				val = e["state"]
-				try:
-					value = CastUtililty.toType(self.cachedIds[entityId][1], val)
-				except CastException as e:
-					raise HomeStateUpdaterException(
-						"Home-Assitant entity_id='"+entityId+"' : "+e.message, 0
-					) from e
-				self.cachedIds[entityId][0] = value
-				self.logger.info("HomeAssistantAPI.updateNetwork(%s) = %s", \
-					entityId, value)
-		return True
-
-	def createNodeElement(self, elem):
-		"""
-		Create node element
-		"""
-		self.logger.debug("createNodeElement(%s)", elem)
-		return elem
+	def _readValue(self, device, typename):
+		return CastUtililty.toType(typename, device["state"])
 
 	def listComponents(self):
 		"""
@@ -146,35 +66,15 @@ class HomeAssistantAPI(HomeStateUpdater):
 		response = self.callAPI("/components")
 		return response
 
-	def switchOn(self, isOn, node):
-		"""
-		return: True if the switch is after on, False else
-		"""
-		rIsOn = node.isOn()
-		if isOn!=rIsOn and node.isSwitchable():
-			self.logger.debug("switchOn(%s, %s)", isOn, node)
-			expectStr = "on" if isOn else "off"
-			# pylint: disable=protected-access
-			entityId = node._isOn.getNameId() # (Should do in an other way?)
-			response = self.callAPI(
-				"/services/switch/turn_"+expectStr,
-				{"entity_id": entityId}
-			)
-			if not isinstance(response, list):
-				# Error body (callAPI() already logged it and notified): the switch didn't change.
-				self.logger.warning("Fail to switch %s '%s'.", expectStr, entityId)
-				return not isOn
-			if len(response)==0: # Case there is no change in switch position
-				# print("HomeAssistantAPI.switch"+expectStr+"(",entityId,") : Nothing to do.")
-				return isOn
-			state = response[0]["state"]
-			ok = state==expectStr
-			# print("HomeAssistantAPI.switch"+expectStr+"(",entityId,") \
-			#	= " ,ok, "(", response[0]["state"], ")")
-			return isOn if ok else (not isOn)
-		# print("HomeAssistantAPI.switchOn(",isOn,", ",entityId,") :
-		# Nothing to do.")
-		return rIsOn
+	def _sendSwitch(self, nameid, isOn):
+		expectStr = "on" if isOn else "off"
+		response = self.callAPI("/services/switch/turn_"+expectStr, {"entity_id": nameid})
+		if not isinstance(response, list):
+			# Error body (callAPI() already logged it and notified): the switch didn't change.
+			self.logger.warning("Fail to switch %s '%s'.", expectStr, nameid)
+			return False
+		# Empty list: Case there is no change in switch position
+		return len(response)==0 or response[0]["state"]==expectStr
 
 	def getServices(self):
 		"""
@@ -203,16 +103,6 @@ class HomeAssistantAPI(HomeStateUpdater):
 			"title": "Notification from OpenHEMS."
 		}
 		self.callAPI("/services/notify/send_message", data=data)
-
-	def getValue(self, entityId, key="state"):
-		"""
-		Return a entity value from its Id (Without cache and not limited to a pre-selected elements)
-		"""
-		response = self.callAPI("/states/"+entityId)
-		if response is not None:
-			val = response.get(key, None)
-			return val
-		return None
 
 	# pylint: disable=too-many-branches
 	def callAPI(self, url: str, data=None):
@@ -259,11 +149,7 @@ class HomeAssistantAPI(HomeStateUpdater):
 				errMsg = errCodeMsg[response.status_code]
 			elif response.status_code > 299:
 				errMsg = "Request Get Error: {response.status_code}"
-			time.sleep(self.sleepDurationOnerror)
-			# Maybe is the server overload,
-			# overwise it's better to slow down to avoid useless
-			# infinite loop on errors.
-			self.sleepDurationOnerror = min(self.sleepDurationOnerror*2, 64)
+			self._slowDown()
 			try:
 				errMsg = errMsg.format_map(locals())+" ("+self.apiUrl+url+", "+str(data)+")"
 			except KeyError:
@@ -282,7 +168,7 @@ class HomeAssistantAPI(HomeStateUpdater):
 					"Check the Home-Assistant server is up and check 'Api' tab's parameters."
 				)
 		else:
-			self.sleepDurationOnerror = max(self.sleepDurationOnerror/2, 1)
+			self._speedUp()
 		try:  # Sometimes when there are connection problems we need to catch empty retrieved json
 			return response.json()
 		except (json.decoder.JSONDecodeError, requests.exceptions.JSONDecodeError):

@@ -18,6 +18,7 @@ REGEXP_RANDOM_FEEDER = re.compile(RANDOM_FEEDER)
 REGEXP_SUM_FEEDER = re.compile(r'^SUM\( *([a-zA-Z]+) *\)$')
 REGEXP_SOLAR_FEEDER = re.compile(r'^SOLAR\( *([a-zA-Z]+) *\)$')
 
+# It does not poll any server. pylint: disable-next=abstract-method
 class FakeNetwork(HomeStateUpdater):
 	"""
 	This is a fake network for tests.
@@ -127,7 +128,6 @@ class FakeNetwork(HomeStateUpdater):
 		 we just have to update few values.
 		"""
 		self._time += cycleDuration
-		super().updateNetwork(cycleDuration, now)
 		energy = 0
 		for node in self.network.getAll("out"):
 			if node.isOn():

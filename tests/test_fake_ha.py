@@ -231,6 +231,25 @@ class TestFakeHA(utils.TestStrategy):
         self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))
         self.assertEqual(self.get_network().listComponents(), self.ha.components)
 
+    def test_removed_entity_has_no_stale_value(self):
+        """An entity removed from HA raise on use, it's last value is not kept."""
+        self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))
+        del self.ha.states["sensor.car_power"]
+        self.ha._devices.clear()  # pylint: disable=protected-access
+        with patch("time.sleep"), self.assertRaises(HomeStateUpdaterException):
+            self.loop(30)
+            self.nodes["car"].getCurrentPower()
+
+    def test_unknown_switch_entity_is_a_warning(self):
+        """A typo on 'isOn' doesn't load the node."""
+        path = self.conf()
+        conf = yaml.safe_load(path.read_text(encoding="utf-8"))
+        conf["network"]["nodes"][1]["isOn"] = "switch.cra"
+        path.write_text(yaml.safe_dump(conf), encoding="utf-8")
+        self.init(path, now=datetime(2025, 4, 10, 23, 0, 0))
+        self.assertNotIn("car", self.nodes)
+        self.assertTrue(any("Unknown HomeAssistant device" in w for w in self.app.warnings))
+
 
 if __name__ == '__main__':
     unittest.main()
