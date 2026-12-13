@@ -7,6 +7,8 @@ Module to manage all specific public power grid contract:
 
 from .contract import Contract
 from .generic_contract import GenericContract
+from .flexible_contract import FlexibleContract
+from .sobry_contract import SobryContract
 from .rte_contract import (
 	RTEContract, RTETempoContract, RTEHeuresCreusesContract, RTETarifBleuContract
 )

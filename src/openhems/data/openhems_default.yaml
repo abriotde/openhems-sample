@@ -105,6 +105,14 @@ default:
           offpeakprice: 0.2068
         rtetarifbleu:
           price: 0.2516
+        sobry:
+          coefficient: 1.0
+          supplement: 0.15
+          defaultPrice: 0.2
+          sellPrice: 0.0
+          zone: FR
+          offpeakHours: 8
+          maxOffpeakPrice: null
         generic:
           offpeakhoursranges: []
           defaultPrice: 0.1

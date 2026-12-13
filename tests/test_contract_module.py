@@ -9,7 +9,9 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 import logging
+from unittest import mock
 import yaml
+import requests
 # pylint: disable=wrong-import-position
 # pylint: disable=import-error
 ROOT_PATH = Path(__file__).parents[1]
@@ -19,9 +21,277 @@ from openhems.modules.contract import (
 )
 from openhems.modules.contract.generic_contract import GenericContract
 from openhems.modules.contract.rte_contract import RTEHeuresCreusesContract
+from openhems.modules.contract.sobry_contract import SobryContract, EpexSpotApi
+from openhems.modules.contract.flexible_contract import FlexibleContract
+from openhems.modules.contract.contract import Contract
 from openhems.modules.util import ConfigurationManager
 
 logger = logging.getLogger(__name__)
+
+
+class FakeEpexApi:
+    """
+    Fake EpexSpotApi: 15 minutes slots, the cheapest at 12h and more expensive far from it.
+    Spot price of slot i (0..95) is 0.05 + abs(i-48)*0.001 EUR/kWh.
+    So the 32 cheapest slots (8h) are 08h00 -> 16h00.
+    """
+    def __init__(self, available=True):
+        self.available = available
+        self.calls = 0
+
+    def getDay(self, day, now=None):
+        """ Same interface as EpexSpotApi.getDay() """
+        del now
+        self.calls += 1
+        if not self.available:
+            return []
+        start = datetime(day.year, day.month, day.day)
+        return [(start + timedelta(minutes=15*i), 0.05 + abs(i-48)*0.001) for i in range(96)]
+
+    def getPrice(self, attime, now=None):
+        """ Same interface as EpexSpotApi.getPrice() """
+        slots = self.getDay(attime.date(), now)
+        found = [price for start, price in slots if start <= attime]
+        return found[-1] if found else None
+
+
+class TestSobryContract(unittest.TestCase):
+    """
+    Check SobryContract (SoFlex, indexed on EPEX Spot) without network access.
+    """
+    DAY = datetime(2025, 4, 10)
+
+    def get_contract(self, **kwargs):
+        """ Return a SobryContract using the fake API """
+        return SobryContract(api=kwargs.pop("api", FakeEpexApi()), **kwargs)
+
+    def at(self, hour, minute=0):
+        """ Return datetime of the test day """
+        return self.DAY.replace(hour=hour, minute=minute)
+
+    def test_price(self):
+        """ price = spot * coefficient + supplement, defaultPrice without forecast """
+        contract = self.get_contract(coefficient=2.0, supplement=0.1, defaultPrice=0.5)
+        now = self.at(0)
+        self.assertAlmostEqual(contract.getPrice(now, self.at(12)), 0.05*2+0.1)
+        self.assertAlmostEqual(contract.getPrice(now, self.at(12, 14)), 0.05*2+0.1)
+        self.assertAlmostEqual(contract.getPrice(now, self.at(12, 15)), 0.051*2+0.1)
+        self.assertAlmostEqual(contract.getPrice(now, self.at(0)), 0.098*2+0.1)
+        unknown = self.get_contract(api=FakeEpexApi(False), defaultPrice=0.5)
+        self.assertEqual(unknown.getPrice(now, self.at(12)), 0.5)
+
+    def test_forecast(self):
+        """ getForecast() gives slots from the current one, over several days """
+        contract = self.get_contract(supplement=1.0)
+        forecast = contract.getForecast(self.at(23, 50), hours=2)
+        # Slot of 23h45 and the 8 slots of the next 2 hours
+        self.assertEqual(forecast[0][0], self.at(23, 45))
+        self.assertEqual(forecast[1][0], self.at(0).replace(day=11))
+        self.assertEqual(len(forecast), 1+8)
+        self.assertGreater(forecast[0][1], 1.0)
+
+    def test_hours_ranges(self):
+        """ One range by slot, covering the 24h """
+        contract = self.get_contract()
+        ranges = contract.getHoursRanges(self.at(0)).ranges
+        self.assertEqual(len(ranges), 96)
+        self.assertEqual(str(ranges[0][0]), "00h00")
+        self.assertEqual(str(ranges[1][0]), "00h15")
+        self.assertEqual(str(ranges[-1][1]), "00h00")
+        self.assertAlmostEqual(contract.getPeakPrice(self.at(0)), 0.098)
+        self.assertAlmostEqual(contract.getOffPeakPrice(self.at(0)), 0.05)
+        unknown = self.get_contract(api=FakeEpexApi(False), defaultPrice=0.5)
+        self.assertTrue(unknown.getHoursRanges(self.at(0)).isEmpty())
+        self.assertFalse(unknown.inOffpeakRange(self.at(0), self.at(12)))
+        self.assertEqual(unknown.getOffpeakSlots(self.at(0)), set())
+
+    def test_offpeak_default_8h(self):
+        """ By default, the 8 cheapest hours are off-peak, with a 15 minutes precision """
+        contract = self.get_contract()
+        self.assertEqual(len(contract.getOffpeakSlots(self.at(0))), 32)
+        expected = {
+            self.at(7, 59): False, self.at(8, 0): True, self.at(12, 0): True,
+            self.at(15, 59): True, self.at(16, 0): False, self.at(0, 0): False
+        }
+        for attime, offpeak in expected.items():
+            self.assertEqual(contract.inOffpeakRange(attime, attime), offpeak, str(attime))
+        ranges = contract.getOffPeakHoursRanges(self.at(0))
+        self.assertEqual(len(ranges), 1, "Contiguous slots are merged")
+        self.assertEqual((str(ranges[0][0]), str(ranges[0][1])), ("08h00", "16h00"))
+
+    def test_offpeak_hours(self):
+        """ offpeakHours is a duration which can be any multiple of the slot duration """
+        for hours, nb_slots in ((2, 8), (0.25, 1), (5.5, 22), (0, 0)):
+            contract = self.get_contract(offpeakHours=hours)
+            self.assertEqual(len(contract.getOffpeakSlots(self.at(0))), nb_slots, hours)
+        contract = self.get_contract(offpeakHours=2)
+        ranges = contract.getOffPeakHoursRanges(self.at(0))
+        self.assertEqual((str(ranges[0][0]), str(ranges[0][1])), ("11h00", "13h00"))
+        self.assertTrue(contract.inOffpeakRange(self.at(0), self.at(11, 0)))
+        self.assertFalse(contract.inOffpeakRange(self.at(0), self.at(13, 0)))
+
+    def test_max_offpeak_price(self):
+        """ A slot with a price above maxOffpeakPrice is never off-peak """
+        contract = self.get_contract(maxOffpeakPrice=0.0605)
+        # Slots with price<=0.0605: |i-48|<=10 => 21 slots (less than 8h): 09h30 -> 14h45
+        self.assertEqual(len(contract.getOffpeakSlots(self.at(0))), 21)
+        self.assertFalse(contract.inOffpeakRange(self.at(0), self.at(9, 15)))
+        self.assertTrue(contract.inOffpeakRange(self.at(0), self.at(9, 30)))
+        self.assertTrue(contract.inOffpeakRange(self.at(0), self.at(14, 30)))
+        self.assertFalse(contract.inOffpeakRange(self.at(0), self.at(14, 45)))
+        # The limit includes supplement and coefficient
+        contract = self.get_contract(supplement=0.1, coefficient=1, maxOffpeakPrice=0.06)
+        self.assertEqual(len(contract.getOffpeakSlots(self.at(0))), 0)
+        self.assertFalse(contract.inOffpeakRange(self.at(0), self.at(12)))
+        # Limit not reached: no effect
+        contract = self.get_contract(maxOffpeakPrice=1)
+        self.assertEqual(len(contract.getOffpeakSlots(self.at(0))), 32)
+
+    def test_offpeak_cache(self):
+        """ A day is read once from the API """
+        api = FakeEpexApi()
+        contract = self.get_contract(api=api)
+        for minute in range(0, 60, 15):
+            contract.inOffpeakRange(self.at(0), self.at(9, minute))
+            contract.getPrice(self.at(0), self.at(9, minute))
+        contract.getHoursRanges(self.at(0))
+        self.assertEqual(api.calls, 1)
+
+    def test_from_dict(self):
+        """ Contract is created from configuration, with default values """
+        conf = ConfigurationManager()
+        contract = Contract.getContract({"class": "Sobry"}, conf, None)
+        self.assertIsInstance(contract, SobryContract)
+        self.assertEqual(contract.offpeakHours, 8)
+        self.assertIsNone(contract.maxOffpeakPrice)
+        contract = Contract.getContract(
+            {"class": "SobryContract", "offpeakHours": 6, "maxOffpeakPrice": 0.25,
+             "supplement": 0.2, "coefficient": 1.1}, conf, None)
+        self.assertEqual(contract.offpeakHours, 6)
+        self.assertEqual(contract.maxOffpeakPrice, 0.25)
+        self.assertEqual(contract.supplement, 0.2)
+        self.assertEqual(contract.coefficient, 1.1)
+
+
+class HourlyContract(FlexibleContract):
+    """
+    Minimal FlexibleContract: only getSlots() is implemented, with 1 hour slots.
+    Price of hour h is 0.30 for 0h-6h, 0.10 for 6h-12h, 0.20 for 12h-24h (cheapest in morning).
+    """
+    def getSlots(self, day, now=None):
+        start = datetime(day.year, day.month, day.day)
+        return [(start + timedelta(hours=h), 0.3 if h < 6 else 0.1 if h < 12 else 0.2)
+                for h in range(24)]
+
+
+class TestFlexibleContract(unittest.TestCase):
+    """
+    Check FlexibleContract with a contract which is not Sobry.
+    """
+    DAY = datetime(2025, 4, 10)
+
+    def test_abstract(self):
+        """ getSlots() must be implemented """
+        with self.assertRaises(NotImplementedError):
+            FlexibleContract().getPrice(self.DAY)
+
+    def test_hourly_slots(self):
+        """ Off-peak is computed on slots of any duration """
+        contract = HourlyContract(offpeakHours=8)
+        day = self.DAY
+        self.assertEqual(contract.getPrice(day, day.replace(hour=7, minute=30)), 0.1)
+        # 6 hours at 0.10 then 2 of the 0.20 ones, the first by time: 12h-14h
+        ranges = contract.getOffPeakHoursRanges(day)
+        self.assertEqual([(str(b), str(e)) for b, e, _ in ranges],
+            [("06h00", "14h00")])
+        self.assertAlmostEqual(ranges[0][2], (6*0.1+2*0.2)/8)
+        self.assertTrue(contract.inOffpeakRange(day, day.replace(hour=13, minute=59)))
+        self.assertFalse(contract.inOffpeakRange(day, day.replace(hour=14)))
+        contract = HourlyContract(offpeakHours=8, maxOffpeakPrice=0.15)
+        self.assertEqual(len(contract.getOffpeakSlots(day)), 6)
+        self.assertFalse(contract.inOffpeakRange(day, day.replace(hour=13)))
+
+    def test_from_dict_parameters(self):
+        """ extractFlexibleFromDict() reads parameters of the contract """
+        params = FlexibleContract.extractFlexibleFromDict(
+            {"offpeakHours": 5, "maxOffpeakPrice": 0.3, "defaultPrice": 0.4},
+            ConfigurationManager(), "sobry")
+        self.assertEqual(params["offpeakHours"], 5)
+        self.assertEqual(params["maxOffpeakPrice"], 0.3)
+        self.assertEqual(params["defaultPrice"], 0.4)
+        contract = HourlyContract(**params)
+        self.assertEqual(contract.offpeakHours, 5)
+        self.assertIn("HourlyContract(", str(contract))
+
+    def test_sobry_is_flexible(self):
+        """ SobryContract is a FlexibleContract and a GenericContract """
+        contract = SobryContract(api=FakeEpexApi())
+        self.assertIsInstance(contract, FlexibleContract)
+        self.assertIsInstance(contract, GenericContract)
+
+
+class TestEpexSpotApi(unittest.TestCase):
+    """
+    Check EpexSpotApi with a mocked HTTP layer.
+    """
+    DAY = datetime(2025, 4, 10)
+
+    @staticmethod
+    def response(status=200, body=None):
+        """ Return a fake requests response """
+        resp = mock.Mock()
+        resp.status_code = status
+        resp.json.return_value = body
+        return resp
+
+    def body(self, nb=96, prices=None):
+        """ Body like Energy-Charts one """
+        start = int(self.DAY.timestamp())
+        if prices is None:
+            prices = [100.0+i for i in range(nb)]
+        return {
+            "unix_seconds": [start+900*i for i in range(nb)],
+            "price": prices, "unit": "EUR / MWh"
+        }
+
+    def test_parse_and_cache(self):
+        """ Convert EUR/MWh to EUR/kWh, ignore null price, and read a day only once """
+        prices = [100.0+i for i in range(96)]
+        prices[1] = None
+        api = EpexSpotApi("FR")
+        with mock.patch("requests.get", return_value=self.response(200, self.body(prices=prices))) \
+                as get:
+            slots = api.getDay(self.DAY.date())
+            self.assertEqual(len(slots), 95)
+            self.assertEqual(slots[0], (self.DAY, 0.1))
+            self.assertEqual(slots[1][0], self.DAY+timedelta(minutes=30))
+            self.assertAlmostEqual(api.getPrice(self.DAY+timedelta(minutes=44)), 0.102)
+            self.assertAlmostEqual(api.getPrice(self.DAY+timedelta(minutes=45)), 0.103)
+            self.assertEqual(get.call_count, 1)
+            self.assertEqual(get.call_args.kwargs["params"]["bzn"], "FR")
+            self.assertEqual(get.call_args.kwargs["params"]["start"], "2025-04-10")
+            self.assertEqual(get.call_args.kwargs["params"]["end"], "2025-04-11")
+
+    def test_not_available_retry(self):
+        """ A not published day (404) is retried only after RETRY_DELAY """
+        api = EpexSpotApi("FR")
+        now = self.DAY
+        with mock.patch("requests.get", return_value=self.response(404)) as get:
+            self.assertEqual(api.getDay(self.DAY.date(), now), [])
+            self.assertEqual(api.getDay(self.DAY.date(), now+timedelta(minutes=5)), [])
+            self.assertEqual(get.call_count, 1)
+            self.assertEqual(api.getDay(self.DAY.date(), now+api.RETRY_DELAY), [])
+            self.assertEqual(get.call_count, 2)
+        with mock.patch("requests.get", return_value=self.response(200, self.body())):
+            self.assertEqual(len(api.getDay(self.DAY.date(), now+2*api.RETRY_DELAY)), 96)
+            self.assertIsNotNone(api.getPrice(self.DAY, now+2*api.RETRY_DELAY))
+
+    def test_network_error(self):
+        """ A network error gives no data instead of an exception """
+        api = EpexSpotApi("FR")
+        with mock.patch("requests.get", side_effect=requests.ConnectionError("down")):
+            self.assertEqual(api.getDay(self.DAY.date()), [])
+            self.assertIsNone(api.getPrice(self.DAY))
 
 
 class TestContractModule(unittest.TestCase):
