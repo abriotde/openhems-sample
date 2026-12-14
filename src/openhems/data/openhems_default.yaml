@@ -113,6 +113,15 @@ default:
           zone: FR
           offpeakHours: 8
           maxOffpeakPrice: null
+        frank:
+          supplyFee: 0.019
+          supplement: 0.07
+          vat: 0.2
+          defaultPrice: 0.25
+          sellPrice: 0.0
+          zone: FR
+          offpeakHours: 8
+          maxOffpeakPrice: null
         generic:
           offpeakhoursranges: []
           defaultPrice: 0.1

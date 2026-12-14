@@ -8,6 +8,7 @@ from .rte_contract import (
 )
 from .generic_contract import GenericContract
 from .sobry_contract import SobryContract
+from .frank_contract import FrankContract
 
 
 # pylint: disable=too-few-public-methods
@@ -40,6 +41,8 @@ class Contract:
 					contract = RTETarifBleuContract.fromdict(contractDict, genericConfiguration)
 			elif classname in ("sobry", "sobrysoflex", "soflex"):
 				contract = SobryContract.fromdict(contractDict, genericConfiguration)
+			elif classname in ("frank", "frankenergie", "frankdynamique"):
+				contract = FrankContract.fromdict(contractDict, genericConfiguration)
 			elif classname=="generic":
 				contract = GenericContract.fromdict(contractDict, genericConfiguration)
 			# Contract.logger.info("Contract: %s", contract)

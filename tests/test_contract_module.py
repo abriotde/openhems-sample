@@ -23,6 +23,7 @@ from openhems.modules.contract.generic_contract import GenericContract
 from openhems.modules.contract.rte_contract import RTEHeuresCreusesContract
 from openhems.modules.contract.sobry_contract import SobryContract, EpexSpotApi
 from openhems.modules.contract.flexible_contract import FlexibleContract
+from openhems.modules.contract.frank_contract import FrankContract
 from openhems.modules.contract.contract import Contract
 from openhems.modules.util import ConfigurationManager
 
@@ -171,6 +172,54 @@ class TestSobryContract(unittest.TestCase):
         self.assertEqual(contract.maxOffpeakPrice, 0.25)
         self.assertEqual(contract.supplement, 0.2)
         self.assertEqual(contract.coefficient, 1.1)
+
+
+class TestFrankContract(unittest.TestCase):
+    """
+    Check FrankContract (Frank Énergie "Contrat dynamique") without network access.
+    """
+    DAY = datetime(2025, 4, 10)
+
+    def test_price(self):
+        """ price = (spot + supplyFee + supplement) * (1 + vat) """
+        contract = FrankContract(api=FakeEpexApi(), supplyFee=0.02, supplement=0.08, vat=0.25,
+            defaultPrice=0.9)
+        now = self.DAY
+        self.assertAlmostEqual(contract.getPrice(now, now.replace(hour=12)), (0.05+0.1)*1.25)
+        self.assertAlmostEqual(contract.getPrice(now, now.replace(hour=0)), (0.098+0.1)*1.25)
+        unknown = FrankContract(api=FakeEpexApi(False), defaultPrice=0.9)
+        self.assertEqual(unknown.getPrice(now, now.replace(hour=12)), 0.9)
+
+    def test_negative_price(self):
+        """ No ceiling: a very negative spot price is a negative and off-peak price """
+        class NegativeApi(FakeEpexApi):
+            """ Spot price negative from 12h to 14h """
+            def getDay(self, day, now=None):
+                return [(start, -0.5 if 12 <= start.hour < 14 else 0.1)
+                    for start, _ in super().getDay(day, now)]
+        contract = FrankContract(api=NegativeApi(), offpeakHours=2, maxOffpeakPrice=0.0)
+        now = self.DAY
+        self.assertLess(contract.getPrice(now, now.replace(hour=13)), 0)
+        self.assertTrue(contract.inOffpeakRange(now, now.replace(hour=13)))
+        self.assertFalse(contract.inOffpeakRange(now, now.replace(hour=14)))
+        self.assertEqual(len(contract.getOffpeakSlots(now)), 8)
+
+    def test_from_dict(self):
+        """ Contract is created from configuration, with default values """
+        conf = ConfigurationManager()
+        for classname in ("Frank", "FrankContract", "FrankEnergie"):
+            contract = Contract.getContract({"class": classname}, conf, None)
+            self.assertIsInstance(contract, FrankContract)
+            self.assertIsInstance(contract, FlexibleContract)
+        self.assertEqual(contract.supplyFee, 0.019)
+        self.assertEqual(contract.vat, 0.2)
+        self.assertEqual(contract.offpeakHours, 8)
+        contract = Contract.getContract(
+            {"class": "Frank", "supplyFee": 0.03, "vat": 0.1, "supplement": 0.05,
+             "offpeakHours": 4}, conf, None)
+        self.assertEqual((contract.supplyFee, contract.vat, contract.supplement), (0.03, 0.1, 0.05))
+        self.assertEqual(contract.offpeakHours, 4)
+        self.assertIn("FrankContract(", str(contract))
 
 
 class HourlyContract(FlexibleContract):
