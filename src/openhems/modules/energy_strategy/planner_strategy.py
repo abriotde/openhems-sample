@@ -188,6 +188,16 @@ class PlannerStrategy(EnergyStrategy):
 		except Exception as e:
 			self.logger.debug("PlannerStrategy : fail to record the plan : %s", e)
 
+	def getPlannedPeriods(self, now):
+		"""
+		Periods of the current plan (See EnergyStrategy.getPlannedPeriods()).
+		"""
+		if self.plan is None:
+			return []
+		return [(nodeId, max(start, now), end)
+			for nodeId in self.plan.nodes
+			for start, end in self.plan.periods(nodeId) if end>now]
+
 	def apply(self, cycleDuration, now):
 		"""
 		Ask for the state the plan wants now. The arbiter decides.
