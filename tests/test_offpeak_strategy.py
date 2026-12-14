@@ -120,6 +120,23 @@ class TestOffpeakStrategy(utils.TestStrategy):
         ])
 
 
+    def test_planned_periods(self):
+        """
+        The timeline needs the periods where the strategy plans to have devices on.
+        """
+        configFile = utils.ROOT_PATH / "tests/data/openhems_fake4tests.yaml"
+        now = datetime(2025, 4, 10, hour=5, minute=30, second=0)
+        self.init(configFile, now=now)
+        self.set_nodes_values(["pump", "car"], scheduled_durations=[3600, 3600],
+            scheduled_timeout=[datetime(2025, 4, 10, 8, 0, 0), datetime(2025, 4, 10, 23, 0, 0)])
+        self.loop()
+        periods = self.app.server.getTimeline(1)
+        plans = [p for p in periods if p["kind"]=="plan"]
+        self.assertTrue(plans, "Offpeak strategy should give planned periods")
+        for plan in plans:
+            self.assertLess(plan["start"], plan["end"])
+        self.assertIn("pump", {p["device"] for p in plans})
+
     def test_missing_key_parameters(self):
         """
         Test behaviour when missing key parameters 

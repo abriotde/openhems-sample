@@ -106,6 +106,26 @@ class FlexibleContract(GenericContract):
 				return price
 		return self.defaultPrice
 
+	def getKnownUntil(self, now=None):
+		"""
+		Return: the end of the last slot of the consecutive available days from today
+		 (Prices of the next day are published around 13h, after that getPrice() is
+		 only an estimation: defaultPrice).
+		 If today is not available, it is the begin of today.
+		"""
+		if now is None:
+			now = datetime.datetime.now()
+		day = now.date()
+		known = datetime.datetime.combine(day, datetime.time(0))
+		for _ in range(self.KEEP_DAYS):
+			data = self._getDaySlots(now, day)
+			if data is None:
+				break
+			slots, duration = data
+			known = slots[-1][0] + duration
+			day += datetime.timedelta(days=1)
+		return known
+
 	def getForecast(self, now=None, hours=48):
 		"""
 		Return the known price forecast, from the slot of now, for the next 'hours' hours.

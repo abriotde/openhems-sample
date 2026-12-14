@@ -19,6 +19,7 @@ from openhems.modules.network import (
 from openhems.modules.persistence import (
 	OpenHEMSDBServer
 )
+from openhems.modules.persistence.models import EventType
 
 # pylint: disable=too-many-instance-attributes
 class OpenHEMSServer:
@@ -155,6 +156,61 @@ class OpenHEMSServer:
 				if sc is not None:
 					schedule[myid] = sc
 		return schedule
+
+	def _pastTimeline(self, now, hoursBack):
+		"""
+		Periods when devices were on, from the recorded switch events.
+		"""
+		repository = self._db_server.getRepository()
+		if repository is None:
+			return []
+		start = now - datetime.timedelta(hours=hoursBack)
+		opened = {} # device => on event
+		periods = []
+		for event in repository.get_events(start=start, end=now):
+			if event.type==EventType.SWITCH_ON:
+				opened.setdefault(event.device, event)
+			else:
+				on = opened.pop(event.device, None)
+				# Off without seen "on" : it was on since before the window.
+				periods.append((event.device, on.timestamp if on else start, event.timestamp,
+					on.source if on else event.source, on.reason if on else event.reason))
+		for device, on in opened.items(): # Still on
+			periods.append((device, on.timestamp, now, on.source, on.reason))
+		return [{"device": device, "start": begin.isoformat(), "end": end.isoformat(),
+			"kind": "past", "source": source or "", "reason": reason or ""}
+			for device, begin, end, source, reason in periods]
+
+	def _planTimeline(self, now):
+		"""
+		Periods when strategies plan to run devices
+		 (Strategies which don't plan, return nothing).
+		"""
+		timeline = []
+		for strategy in self.strategies:
+			try:
+				periods = strategy.getPlannedPeriods(now)
+			except Exception as e: # pylint: disable=broad-exception-caught
+				self.logger.error("Fail to get planned periods of '%s' : %s",
+					strategy.strategyId, e)
+				continue
+			for nodeId, begin, end in periods:
+				timeline.append({"device": nodeId, "start": begin.isoformat(),
+					"end": end.isoformat(), "kind": "plan",
+					"source": strategy.strategyId, "reason": ""})
+		return timeline
+
+	def getTimeline(self, hoursBack=24):
+		"""
+		Return the past (switch events) and futur (plans) periods of devices activity,
+		 for the web timeline. Never raise.
+		"""
+		now = self.getTime()
+		try:
+			return self._pastTimeline(now, hoursBack) + self._planTimeline(now)
+		except Exception as e: # pylint: disable=broad-exception-caught
+			self.logger.error("Fail to build timeline : %s", e)
+			return []
 
 	def registerDecrementTime(self, node, register:bool=True):
 		"""

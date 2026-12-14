@@ -76,6 +76,13 @@ class UnixSocketClient:
             return "Fail update schedule: no response from server"
         return resp.get("status") == "ok" or resp.get("error")
 
+    def get_timeline(self, hours_back=24):
+        """
+        For the client, to ask when devices were on (past) and are planned to be (future).
+        :return: list of {device, start, end, kind('past'|'plan'), source, reason}
+        """
+        return self.send_request(UnixSocketAction.GET_TIMELINE, {"hours_back": hours_back})
+
     def list_components(self):
         """
         For the client, to ask the list of existing Home-Assistant available components

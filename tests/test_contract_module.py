@@ -81,6 +81,25 @@ class TestSobryContract(unittest.TestCase):
         unknown = self.get_contract(api=FakeEpexApi(False), defaultPrice=0.5)
         self.assertEqual(unknown.getPrice(now, self.at(12)), 0.5)
 
+    def test_known_until(self):
+        """The end of known prices: the end of the last available day"""
+        api = FakeEpexApi()
+        contract = self.get_contract(api=api)
+        now = self.at(10)
+        self.assertEqual(contract.getKnownUntil(now), self.DAY + timedelta(days=3))
+        # Tomorrow and after are not published yet
+        class TodayOnly(FakeEpexApi):
+            """ Only the day of the test """
+            def getDay(self, day, now=None):
+                return super().getDay(day, now) if day == TestSobryContract.DAY.date() else []
+        contract = self.get_contract(api=TodayOnly())
+        self.assertEqual(contract.getKnownUntil(now), self.DAY + timedelta(days=1))
+        # Nothing: the begin of today
+        contract = self.get_contract(api=FakeEpexApi(False))
+        self.assertEqual(contract.getKnownUntil(now), self.DAY)
+        # Fixed prices are always known
+        self.assertIsNone(GenericContract().getKnownUntil(now))
+
     def test_forecast(self):
         """ getForecast() gives slots from the current one, over several days """
         contract = self.get_contract(supplement=1.0)

@@ -55,6 +55,9 @@ class EnergyStrategy:
 		self.evalTime = None # Time of the evaluation in progress (Can be a simulated time)
 		self.deferables = {}
 		self.deferablesKeys = []
+		# True when eval() is called because a deferrable device changed
+		# (and not just because it's time to refresh): the evaluation can't be skipped.
+		self.evalForced = True
 
 	def getNodes(self):
 		"""
@@ -131,6 +134,15 @@ class EnergyStrategy:
 				elem.setToMin()
 		return ok
 
+	def getPlannedPeriods(self, now):
+		"""
+		Periods when this strategy plans to have devices on (Displayed in the web timeline).
+		Can be overload by strategies which know their futur.
+		:return: list of (nodeId, start, end) with end>now
+		"""
+		del now
+		return []
+
 	def getSchedulableNodes(self):
 		"""
 		Return the list of nodes that should be scheduled by the user, using the HTTP UI
@@ -188,8 +200,10 @@ class EnergyStrategy:
 		# self.logger.debug("EnergyStrategy.check()")
 		if now is None:
 			now = datetime.datetime.now()
-		if self.updateDeferables() or self.nextEvalDate is None or now>self.nextEvalDate:
+		changed = self.updateDeferables()
+		if changed or self.nextEvalDate is None or now>self.nextEvalDate:
 			# self.logger.debug("EnergyStrategy.check() : eval")
+			self.evalForced = changed or self.nextEvalDate is None
 			self.evalTime = now
 			self.eval()
 			# 'now' and not datetime.now() : the time can be simulated.

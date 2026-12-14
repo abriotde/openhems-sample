@@ -20,7 +20,7 @@ from openhems.modules.network.feedback_switch import FeedbackSwitch
 from openhems.modules.network import Network, Switch
 from openhems.modules.persistence import OptimizationRun
 from openhems.modules.planner import (
-	Need, HistoryProfile, buildSlots, makePlan
+	Need, HistoryProfile, buildSlots, trimSlots, makePlan
 )
 from openhems.modules.util import ConfigurationManager
 from .energy_strategy import EnergyStrategy
@@ -33,7 +33,8 @@ class PlannerStrategy(EnergyStrategy):
 	 - freq : minutes between two plannings (15)
 	 - slot : minutes of a time slot (30)
 	 - horizonHours : how far we plan, for devices without deadline (24)
-	 - startPenalty : cost of a start, to avoid cutting a plan in many short runs (0.001)
+	 - startPenalty : cost of a start, to avoid cutting a plan in many short runs (0.001).
+	   0 allows any cut: with 'slot: 15' a device can run a quarter here, an hour later...
 	 - historyDays : days of history used for forecasts (7)
 	"""
 
@@ -45,9 +46,11 @@ class PlannerStrategy(EnergyStrategy):
 		super().__init__(strategyId, network, mylogger, evalFrequency=freq)
 		self.slotMinutes = int(configurationStrategy.get("slot") or 30)
 		self.horizonHours = float(configurationStrategy.get("horizonHours") or 24)
-		self.startPenalty = float(configurationStrategy.get("startPenalty") or 0.001)
+		startPenalty = configurationStrategy.get("startPenalty")
+		self.startPenalty = 0.001 if startPenalty is None else float(startPenalty) # 0 is valid
 		self.historyDays = int(configurationStrategy.get("historyDays") or 7)
 		self.plan = None
+		self._planInputs = None # Inputs of the plan, to not plan again if nothing changed
 		self.logger.info("PlannerStrategy(freq=%s, slot=%s, horizon=%sh)",
 			freq, self.slotMinutes, self.horizonHours)
 
@@ -109,15 +112,39 @@ class PlannerStrategy(EnergyStrategy):
 		base = network.getCurrentPower("publicpowergrid") + network.getCurrentPower("solarpanel")
 		return max(0.0, base - devices)
 
+	@staticmethod
+	def _inputs(now, needs, slots, gridLimit):
+		"""
+		What the plan depends on, to know if planning again could give another result.
+		The remaining duration is not part of it: it decreases while a device runs (as planned),
+		 and its real changes are seen by check() (evalForced).
+		 The first slot is usable only while at least half of it is left.
+		"""
+		firstUsable = slots[0].end - max(now, slots[0].start) >= (slots[0].end - slots[0].start) / 2
+		return (
+			tuple((n.id, n.power, n.priority, n.deadline, n.minRun) for n in needs),
+			tuple((slot.start, slot.end, slot.buy, slot.sell) for slot in slots),
+			round(gridLimit), firstUsable)
+
 	def eval(self):
 		"""
-		Plan the scheduled devices.
+		Plan the scheduled devices, except if nothing changed since the last plan
+		 (same needs, prices and limits): the plan is kept, nothing is recomputed.
 		"""
 		now = self.evalTime if self.evalTime is not None else datetime.datetime.now()
 		started = time.time()
 		network = self.network
 		slots = buildSlots(now, self.horizonHours, self.slotMinutes,
 			self._price(network.getPrice, 0.0), self._price(network.getSellPrice, 0.0))
+		# Dynamic contracts (EPEX Spot) know the prices of tomorrow only after 13h.
+		slots = trimSlots(slots, network.getKnownPriceUntil(now))
+		gridLimit = network.getMaxPowerProduction("publicpowergrid") \
+			- network.getMarginPower("publicpowergrid")
+		needs = self._needs(now, slots[0].end)
+		inputs = self._inputs(now, needs, slots, gridLimit)
+		if not self.evalForced and self.plan is not None and inputs==self._planInputs:
+			self.logger.debug("PlannerStrategy : nothing changed, the plan is kept.")
+			return
 		profile = HistoryProfile(self.slotMinutes).fit(self._repository(), now, self.historyDays)
 		liveBase = self._liveBase()
 		for slot in slots:
@@ -126,10 +153,8 @@ class PlannerStrategy(EnergyStrategy):
 			base = profile.base(middle)
 			slot.solar = solar if solar is not None else 0.0
 			slot.base = base if base is not None else liveBase
-		gridLimit = network.getMaxPowerProduction("publicpowergrid") \
-			- network.getMarginPower("publicpowergrid")
-		needs = self._needs(now, slots[0].end)
 		self.plan = makePlan(now, needs, slots, gridLimit, self.startPenalty)
+		self._planInputs = inputs
 		self._log(needs)
 		self._record(now, started)
 

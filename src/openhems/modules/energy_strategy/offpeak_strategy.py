@@ -167,6 +167,36 @@ class OffPeakStrategy(EnergyStrategy):
 						# TODO : remove past periods : useless anymore
 						schedule.set_strategy_cache(self.strategyId, onPeriods)
 
+	def getPlannedPeriods(self, now):
+		"""
+		Scheduled devices run during the next off-peak ranges (until their duration is done
+		 or their timeout is reached), plus the peak periods chosen to respect the timeout.
+		"""
+		periods = []
+		for node in self.getNodes():
+			schedule = node.getSchedule()
+			if schedule is None or not node.isScheduled():
+				continue
+			limit = schedule.timeout if isinstance(schedule.timeout, datetime) \
+				else now + timedelta(hours=24)
+			remaining = timedelta(seconds=schedule.duration)
+			cursor = now
+			for _ in range(100): # Safety : never loop forever
+				if remaining<=TIMEDELTA_0 or cursor>=limit:
+					break
+				inoffpeak, rangeEnd, _ = self.hoursRanges.checkRange(cursor)
+				if inoffpeak:
+					use = min(min(rangeEnd, limit) - cursor, remaining)
+					periods.append((node.id, cursor, cursor + use))
+					remaining -= use
+				if rangeEnd<=cursor:
+					break
+				cursor = rangeEnd + timedelta(seconds=1)
+			for start, end in schedule.get_strategy_cache(self.strategyId) or []:
+				if end>now:
+					periods.append((node.id, max(start, now), end))
+		return periods
+
 	def getPeakPeriods(self, now, schedule):
 		"""
 		Check a schedule wich must be switch on during peak-time

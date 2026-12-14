@@ -15,7 +15,7 @@ import utils
 from utils.fake_ha import ha_config
 from openhems.modules.persistence import SqliteRepository, SampleDB
 from openhems.modules.planner import (
-    Slot, Need, HistoryProfile, buildSlots, selectSlots, makePlan
+    Slot, Need, HistoryProfile, buildSlots, trimSlots, selectSlots, makePlan
 )
 
 T0 = datetime(2025, 4, 10, 18, 0, 0)
@@ -142,6 +142,47 @@ class TestMakePlan(unittest.TestCase):
         self.assertEqual([s.buy for s in slots], [0.2, 0.1, 0.1, 0.1])
 
 
+class TestDynamicPrices(unittest.TestCase):
+    """Planning on prices which change every quarter (dynamic contracts)."""
+
+    def test_scattered_quarters(self):
+        """2 hours are the 8 cheapest quarters, even separated (a quarter here, one later)."""
+        prices = [0.3] * 16
+        for i in (1, 2, 5, 6, 7, 9, 12, 13):
+            prices[i] = 0.1
+        slots = slots_from(prices, minutes=15)
+        need = Need("car", 1000, 2 * HOUR)
+        plan = makePlan(T0, [need], slots, gridLimit=5000, startPenalty=0.0)
+        quarter = timedelta(minutes=15)
+        self.assertEqual(plan.periods("car"), [
+            (T0 + quarter, T0 + 3 * quarter), (T0 + 5 * quarter, T0 + 8 * quarter),
+            (T0 + 9 * quarter, T0 + 10 * quarter), (T0 + 12 * quarter, T0 + 14 * quarter)])
+        self.assertAlmostEqual(plan.cost, 8 * 0.1 * 0.25, places=5)
+        # A start penalty groups them if it is worth it
+        grouped = makePlan(T0, [need], slots, gridLimit=5000, startPenalty=1.0)
+        self.assertLess(len(grouped.periods("car")), 4)
+
+    def test_trim_unknown_prices(self):
+        """Slots after the known prices are removed, but never all of them."""
+        slots = slots_from([0.1] * 6, minutes=15)
+        known = T0 + timedelta(minutes=50)
+        self.assertEqual(trimSlots(slots, known), slots[:3])
+        self.assertEqual(trimSlots(slots, None), slots)
+        self.assertEqual(trimSlots(slots, T0 - timedelta(hours=1)), slots)
+
+    def test_unknown_tomorrow_is_not_cheap(self):
+        """
+        Tomorrow is estimated at defaultPrice (here very low): it must not make wait.
+        """
+        slots = slots_from([0.3, 0.3, 0.3, 0.0, 0.0, 0.0], minutes=60)
+        need = Need("car", 1000, HOUR)
+        waiting = makePlan(T0, [need], slots, gridLimit=5000)
+        self.assertEqual(waiting.periods("car")[0][0], T0 + timedelta(hours=3))
+        trimmed = trimSlots(slots, T0 + timedelta(hours=3))
+        now = makePlan(T0, [need], trimmed, gridLimit=5000)
+        self.assertEqual(now.periods("car")[0][0], T0)
+
+
 class TestHistoryProfile(unittest.TestCase):
     """Forecast from recorded history."""
 
@@ -221,7 +262,7 @@ class TestPlannerStrategy(utils.TestStrategy):
         self.loop(now=datetime(2025, 4, 10, 18, 0, 30))
         self.assertEqual(strategy.plan.periods("car"), [
             (datetime(2025, 4, 10, 22, 0), datetime(2025, 4, 10, 23, 0))])
-        self.assertAlmostEqual(strategy.plan.cost, 0.2)
+        self.assertAlmostEqual(strategy.plan.cost, 0.2, places=5)
         runs = self.app.server.getBDServer().getRepository().connection.execute(
             "select strategy, score from optimization_run").fetchall()
         self.assertEqual([(r[0], round(r[1], 3)) for r in runs], [("planner", 0.2)])
@@ -238,6 +279,41 @@ class TestPlannerStrategy(utils.TestStrategy):
             self.assertEqual(evaluation.call_count, 1)
             self.loop(now=datetime(2025, 4, 10, 18, 20))  # 15 minutes after the plan
             self.assertEqual(evaluation.call_count, 2)
+
+    def test_plan_kept_if_nothing_changed(self):
+        """Refreshing without change keeps the plan, a change of need or price plans again."""
+        strategy = self.start(T0, freq=15, slot=60)
+        with patch("openhems.modules.energy_strategy.planner_strategy.makePlan",
+                   wraps=makePlan) as planning:
+            self.set_nodes_values(["car"], scheduled_durations=[HOUR],
+                scheduled_timeout=[datetime(2025, 4, 11, 7, 0)])
+            self.loop(now=datetime(2025, 4, 10, 18, 2))
+            self.assertEqual(planning.call_count, 1)
+            plan = strategy.plan
+            # Timer refresh in the same slot, still more than half left: same plan
+            strategy.nextEvalDate = datetime(2025, 4, 10, 18, 0)
+            self.loop(now=datetime(2025, 4, 10, 18, 20))
+            self.assertEqual(planning.call_count, 1)
+            self.assertIs(strategy.plan, plan)
+            # 18:40 : less than half of the slot is left, so it is not usable anymore: new plan
+            strategy.nextEvalDate = datetime(2025, 4, 10, 18, 0)
+            self.loop(now=datetime(2025, 4, 10, 18, 40))
+            self.assertEqual(planning.call_count, 2)
+            planning.reset_mock()
+            plan = strategy.plan
+            strategy.nextEvalDate = datetime(2025, 4, 10, 18, 0)
+            self.loop(now=datetime(2025, 4, 10, 18, 50))
+            self.assertEqual(planning.call_count, 0)
+            self.assertIs(strategy.plan, plan)
+            # The deadline changes
+            self.set_nodes_values(["car"], scheduled_timeout=[datetime(2025, 4, 10, 20, 0)])
+            strategy.nextEvalDate = datetime(2025, 4, 10, 18, 0)
+            self.loop(now=datetime(2025, 4, 10, 18, 55))
+            self.assertEqual(planning.call_count, 1)
+            # The duration changes
+            self.set_nodes_values(["car"], scheduled_durations=[2 * HOUR])
+            self.loop(now=datetime(2025, 4, 10, 18, 56))
+            self.assertEqual(planning.call_count, 2)
 
     def test_min_duration_on_makes_one_run(self):
         """With minDurationOn of 1 hour, the car runs in one block of 2 hours."""

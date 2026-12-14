@@ -331,6 +331,18 @@ class Network:
 			return cost
 		return cost
 
+	def getKnownPriceUntil(self, now=None):
+		"""
+		Return: the datetime until which electricity prices are known (not estimated),
+		 None if they are always known (fixed prices, off-peak ranges).
+		"""
+		known = None
+		for elem in self.getAll("publicpowergrid"):
+			until = elem.getContract().getKnownUntil(now)
+			if until is not None and (known is None or until<known):
+				known = until
+		return known
+
 	def getSellPrice(self, now=None, attime=None):
 		"""
 		Estimate what should be the electricity sell cost at a Time.

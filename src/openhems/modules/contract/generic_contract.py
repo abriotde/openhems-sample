@@ -79,6 +79,14 @@ class GenericContract:
 		val = min(self.getHoursRanges(now, attime).ranges, key=lambda s: s[2])
 		return val[2]
 
+	def getKnownUntil(self, now=None):
+		"""
+		Return: the datetime until which prices are known (not estimated by a default value).
+		 None if prices are always known, which is the case of fixed prices/off-peak ranges.
+		"""
+		del now
+		return None
+
 	def getTime(self, now=None, attime=None):
 		"""
 		Get "attime" real value (never None)

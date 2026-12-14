@@ -139,6 +139,20 @@ def buildSlots(now, horizonHours, slotMinutes, buyPrice, sellPrice):
 	return slots
 
 
+def trimSlots(slots, knownUntil):
+	"""
+	Remove the slots which end after the time until which prices are known:
+	 for the others the price is only an estimation, planning on it could make wait for a
+	 cheap price which will not exist. The plan is updated when new prices are known.
+	 If no slot has a known price (service down), all slots are kept.
+	:param knownUntil: datetime, None if all prices are known.
+	"""
+	if knownUntil is None:
+		return slots
+	known = [slot for slot in slots if slot.end<=knownUntil]
+	return known if known else slots
+
+
 def _addSlot(best, slotCost, startPenalty):
 	"""
 	One step of selectSlots() : decide if the next slot is chosen or not.
