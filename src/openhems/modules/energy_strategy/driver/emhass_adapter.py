@@ -9,27 +9,15 @@ import inspect
 import concurrent.futures
 import logging
 import json
-import sys
 import math
 from pathlib import Path
 import jinja2
 from jinja2 import Environment, FileSystemLoader
-from openhems.modules.util.configuration_manager import ConfigurationException
-PATH_ROOT = Path(__file__).parents[3]
-PATH_EMHASS = PATH_ROOT / 'emhass/src/'
-logger = logging.getLogger(__name__)
-
-# We always use the EMHASS sources provided with OpenHEMS, because we can't be sure of the version
-# of an installed 'emhass' package (TODO: Error codecov pipeline, fail import package metadata).
-print(os.listdir(PATH_EMHASS))
-print("Use 'emhass' from source (",PATH_EMHASS,").")
-sys.path.append(str(PATH_EMHASS))
-
-# pylint: disable=wrong-import-position, import-error, no-name-in-module
-# Import here because when use local sources, we need first to set this folder in the path
-# import emhass
 import emhass.command_line as em
 import emhass.utils as em_utils
+from openhems.modules.util.configuration_manager import ConfigurationException
+
+logger = logging.getLogger(__name__)
 
 
 def run_emhass(result):
@@ -442,7 +430,7 @@ Altitude: {altitude}
 			logger.warning(
 				"Can't generate EMHASS secrets due to missing EMHASS configuration params."
 			)
-		root_path = PATH_EMHASS / "emhass"
+		root_path = Path(em_utils.__file__).parent # EMHASS package folder
 		return EmhassAdapter(data_path, data_path, root_path)
 
 	@staticmethod

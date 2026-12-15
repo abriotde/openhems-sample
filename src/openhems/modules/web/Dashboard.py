@@ -2,19 +2,14 @@
 Dashboard web page to see and manage schedule of devices in OpenHEMS.
 """
 
-import sys
-from pathlib import Path
 import dataclasses
 import logging
 from datetime import datetime, time
-import streamlit as st # pylint: disable=E0401
+import streamlit as st
 import pandas as pd
 
 from openhems.modules.util.cast_utility import CastUtililty
 
-# pylint: disable=wrong-import-position
-ROOT_PATH = Path(__file__).parents[3]
-sys.path.append(str(ROOT_PATH))
 # from openhems.modules.network import OpenHEMSSchedule
 from openhems.modules.network.homestate_updater import HomeStateUpdater
 from openhems.modules.web.web_streamlit import OpenhemsHTTPServer

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import Enum
 import scipy.optimize
 import numpy as np
-from sko.GA import GA # pylint: disable=E0401
+from sko.GA import GA
 from openhems.modules.network import OutNode
 
 # Study of solutions:
@@ -114,7 +114,7 @@ class OptimizationAlgorithm:
 		)
 		self.algo = algo
 		self.prices = None
-		# pylint: disable=import-error, import-outside-toplevel
+		# pylint: disable=import-outside-toplevel
 
 	def take_step(self, x):
 		"""

@@ -5,7 +5,7 @@ About page for OpenHEMS web interface:
 * Links to documentation and website
 """
 
-import streamlit as st # pylint: disable=E0401
+import streamlit as st
 from openhems.modules.util import ProjectConfiguration
 
 def about_page():

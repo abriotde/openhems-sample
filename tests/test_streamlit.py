@@ -11,14 +11,12 @@ from time import sleep
 from threading import Thread
 import unittest
 
-# pylint: disable=wrong-import-position, import-error
-ROOT_PATH = Path(__file__).parents[1]
-sys.path.append(str(ROOT_PATH / "src"))
 from openhems.modules.network.schedule import OpenHEMSSchedule
 from openhems.modules.util import ConfigurationManager
 from openhems.unix_socket_server import UnixSocketServer
 from openhems.modules.network.driver.fake_network import FakeNetwork
 from openhems.modules.web import OpenhemsHTTPServer, OpenHEMSContext
+ROOT_PATH = Path(__file__).parents[1]
 
 logger = logging.getLogger(__name__)
 

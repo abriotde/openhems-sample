@@ -21,7 +21,7 @@ After = docker.target
 [Service]
 # User=openhems
 Environment="PYTHONPATH=$OPENHEMS_PATH/src"
-ExecStart=$OPENHEMS_PATH/.venv/bin/python3 $OPENHEMS_PATH/src/openhems/main.py
+ExecStart=$OPENHEMS_PATH/.venv/bin/python3 -m openhems
 StandardOutput=append:$OPENHEMS_LOGPATH/openhems.service.log
 StandardError=append:$OPENHEMS_LOGPATH/openhems.service.error.log
 SyslogIdentifier=OpenHEMS
@@ -45,9 +45,10 @@ function updateOpenHEMS {
 }
 
 function startOpenHEMS {
-	cd $OPENHEMS_PATH/src/openhems
+	cd $OPENHEMS_PATH
 	mkdir -p $OPENHEMS_LOGPATH
-	cmd="./main.py --conf $OPENHEMS_PATH/config/openhems.yaml --logfile $OPENHEMS_LOGPATH/openhems.log"
+	export PYTHONPATH=$OPENHEMS_PATH/src
+	cmd="$OPENHEMS_PATH/.venv/bin/python3 -m openhems --conf $OPENHEMS_PATH/config/openhems.yaml --logfile $OPENHEMS_LOGPATH/openhems.log"
 	echo "Start OpenHEMS server : $ $cmd"
 	$cmd
 }

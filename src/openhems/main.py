@@ -6,18 +6,12 @@ It is a back application of Home-Assistant.
 More informations on https://openhomesystem.com/
 """
 
-import sys
 import logging
 from threading import Thread
 import argparse
 import threading
 import traceback
 from pathlib import Path
-# pylint: disable=wrong-import-position
-ROOT_PATH = Path(__file__).parents[3]
-OPENHEMS_PATH = Path(__file__).parents[1]
-sys.path.append(str(OPENHEMS_PATH))
-# pylint: disable=wrong-import-position
 from openhems.modules.network.driver.home_assistant_api import HomeAssistantAPI
 from openhems.modules.network.driver.domoticz_api import DomoticzAPI
 from openhems.modules.network.driver.jeedom_api import JeedomAPI

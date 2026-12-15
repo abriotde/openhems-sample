@@ -11,10 +11,6 @@ from pathlib import Path
 import logging
 import io
 import contextlib
-# pylint: disable=wrong-import-position
-# pylint: disable=import-error
-ROOT_PATH = Path(__file__).parents[1]
-sys.path.append(str(ROOT_PATH / "src"))
 from openhems.modules.network.driver.fake_network import FakeNetwork
 from openhems.modules.util import (
     NotificationManager, MessageHistory,
@@ -22,6 +18,7 @@ from openhems.modules.util import (
     CastUtililty,
     CastException, ConfigurationManager
 )
+ROOT_PATH = Path(__file__).parents[1]
 
 stdout_handler = logging.StreamHandler(stream=sys.stdout)
 logging.basicConfig(

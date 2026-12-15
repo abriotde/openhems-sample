@@ -3,16 +3,13 @@
 OpenHEMS against a fake Home-Assistant (tests/utils/fake_ha.py): no real HA, no Internet.
 Scenarios: L5-test/functional.feature (tags @T-FAKEHA-2 ... @T-FAKEHA-9).
 """
-import sys
 import unittest
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 import yaml
-# pylint: disable=wrong-import-position, import-error
-sys.path.append(str(Path(__file__).parents[0]))
-import utils
-from utils.fake_ha import ha_config
+from tests import utils
+from tests.utils.fake_ha import ha_config
 from openhems.modules.network import HomeStateUpdaterException
 from openhems.modules.energy_strategy.energy_strategy import EnergyStrategy
 

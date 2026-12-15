@@ -4,7 +4,6 @@ OpenHEMS against a fake Domoticz JSON API: no real Domoticz, no Internet.
 """
 import base64
 import json
-import sys
 import threading
 import unittest
 from datetime import datetime
@@ -12,9 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 import yaml
-# pylint: disable=wrong-import-position, import-error, duplicate-code
-sys.path.append(str(Path(__file__).parents[0]))
-import utils
+# pylint: disable=duplicate-code
+from tests import utils
 from openhems.modules.network import HomeStateUpdaterException
 
 class FakeDomoticz(ThreadingHTTPServer):

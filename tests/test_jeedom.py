@@ -3,7 +3,6 @@
 OpenHEMS against a fake Jeedom JSON-RPC API: no real Jeedom, no Internet.
 """
 import json
-import sys
 import threading
 import unittest
 import unittest.mock
@@ -11,9 +10,8 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import yaml
-# pylint: disable=wrong-import-position, import-error, duplicate-code
-sys.path.append(str(Path(__file__).parents[0]))
-import utils
+# pylint: disable=duplicate-code
+from tests import utils
 from openhems.modules.network import HomeStateUpdaterException
 
 def command(cmd_id, name, kind="info", eq_logic=1, **kwargs):

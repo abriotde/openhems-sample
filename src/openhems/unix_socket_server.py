@@ -3,7 +3,6 @@
 Unix socket to comunicate beetwen core OpenHEMS app and the web server.
 """
 
-import sys
 import os
 import logging
 import datetime
@@ -12,9 +11,7 @@ import contextlib
 import socket
 import json
 
-sys.path.append(os.path.dirname(__file__))
-# pylint: disable=wrong-import-position
-from openhems.modules.network.schedule import OpenHEMSSchedule # pylint: disable=E0401
+from openhems.modules.network.schedule import OpenHEMSSchedule
 from openhems.modules.network.homestate_updater import HomeStateUpdater
 from openhems.unix_socket_action import UnixSocketAction, SOCKET_PATH
 from openhems.modules.util.json import json_default

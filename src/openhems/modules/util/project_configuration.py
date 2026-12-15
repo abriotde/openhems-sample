@@ -5,7 +5,7 @@ version, name, maintainers from pyproject.toml (or metadata if installed)
 
 from pathlib import Path
 from importlib.metadata import version, metadata, PackageNotFoundError
-import toml # pylint: disable=E0401
+import toml
 
 ROOT_DIR = Path(__file__).parents[2]
 # In your openhems/__init__.py

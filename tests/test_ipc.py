@@ -6,12 +6,9 @@ Scenarios: tags @T-IPC-* in functional.feature.
 import json
 import shutil
 import socket
-import sys
 import tempfile
 import unittest
 from pathlib import Path
-# pylint: disable=wrong-import-position, import-error
-sys.path.append(str(Path(__file__).parents[1] / "src"))
 from openhems.unix_socket_server import UnixSocketServer
 from openhems.modules.network.schedule import OpenHEMSSchedule
 

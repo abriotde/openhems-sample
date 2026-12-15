@@ -4,7 +4,6 @@ Check common functionnality
  of openhems.modules.energy_strategy.offpeak_strategy.OffPeakStrategy
 """
 
-import sys
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -12,10 +11,6 @@ import logging
 from unittest import mock
 import yaml
 import requests
-# pylint: disable=wrong-import-position
-# pylint: disable=import-error
-ROOT_PATH = Path(__file__).parents[1]
-sys.path.append(str(ROOT_PATH / "src"))
 from openhems.modules.contract import (
     RTETempoContract
 )

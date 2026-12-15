@@ -3,16 +3,13 @@
 Planner : cost-based planning of scheduled devices (src/openhems/modules/planner), alone
 and as a strategy (src/openhems/modules/energy_strategy/planner_strategy.py).
 """
-import sys
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 import yaml
-# pylint: disable=wrong-import-position, import-error
-sys.path.append(str(Path(__file__).parents[0]))
-import utils
-from utils.fake_ha import ha_config
+from tests import utils
+from tests.utils.fake_ha import ha_config
 from openhems.modules.persistence import SqliteRepository, SampleDB
 from openhems.modules.planner import (
     Slot, Need, HistoryProfile, build_slots, trim_slots, select_slots, make_plan

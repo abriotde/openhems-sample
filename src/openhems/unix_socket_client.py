@@ -3,14 +3,10 @@
 Unix socket to comunicate beetwen core OpenHEMS app and the web server.
 """
 
-import sys
-import os
 import socket
 import json
-import streamlit as st # pylint: disable=import-error
+import streamlit as st
 
-sys.path.append(os.path.dirname(__file__))
-# pylint: disable=wrong-import-position
 # from openhems.modules.web.web_streamlit import get_logger
 from openhems.unix_socket_action import UnixSocketAction, SOCKET_PATH
 
