@@ -27,16 +27,16 @@ class EmhassStrategy(EnergyStrategy):
 	"""
 
 	def __init__(self, mylogger, network: Network,
-			configurationGlobal:ConfigurationManager, configurationEmhass:dict,
-			*, strategyId:str="emhass"):
-		freq = configurationEmhass.get("freq")
-		super().__init__(strategyId, network, mylogger, evalFrequency=freq)
-		self.logger.info("EmhassStrategy(%s)", configurationEmhass)
-		self.adapter = EmhassAdapter.createFromOpenHEMS(
-			configurationEmhass=configurationEmhass, configurationGlobal=configurationGlobal,
+			configuration_global:ConfigurationManager, configuration_emhass:dict,
+			*, strategy_id:str="emhass"):
+		freq = configuration_emhass.get("freq")
+		super().__init__(strategy_id, network, mylogger, eval_frequency=freq)
+		self.logger.info("EmhassStrategy(%s)", configuration_emhass)
+		self.adapter = EmhassAdapter.create_from_open_hems(
+			configuration_emhass=configuration_emhass, configuration_global=configuration_global,
 			network=network)
 		self.network = network
-		self.timezone = pytz.timezone(configurationGlobal.get("localization.timeZone"))
+		self.timezone = pytz.timezone(configuration_global.get("localization.timeZone"))
 		self._data = None
 
 	def eval(self):
@@ -47,12 +47,12 @@ class EmhassStrategy(EnergyStrategy):
 		if len(self.deferables)>0:
 			self.adapter.deferables = self.deferables.values()
 			self.logger.info("EMHASS : Perform optimization.")
-			data = self.adapter.performOptim()
+			data = self.adapter.perform_optim()
 			if self.logger.isEnabledFor(logging.DEBUG):
 				self.logger.debug("EMHASS result is : %s", data)
 				for timestamp, row in data.iterrows():
 					row = "> "+str(timestamp)
-					for index, deferable in enumerate(self.deferablesKeys):
+					for index, deferable in enumerate(self.deferables_keys):
 						key = 'P_deferrable'+str(index)
 						row += ", "+deferable.node.id+"="+str(row[key])
 					self.logger.debug(row)
@@ -60,30 +60,30 @@ class EmhassStrategy(EnergyStrategy):
 			self.logger.debug("No deferrables so no EMHASS optimization to do.")
 			data = None
 		# A copy: columns of the plan match the order of keys at evaluation time.
-		self.deferablesKeys = list(self.deferables.keys())
+		self.deferables_keys = list(self.deferables.keys())
 		self._data = data
 		return data
 
-	def getDeferrable(self, node, durationInSecs):
+	def get_deferrable(self, node, duration_in_secs):
 		"""
 		Return a Deferrable representing the node (adding usefull informations for algo).
 		"""
-		power = node.getMaxPower()
+		power = node.get_max_power()
 		return Deferrable(
-			power=power, duration=durationInSecs, node=node
+			power=power, duration=duration_in_secs, node=node
 		)
 
-	def evaluatePertinenceSwitchOn(self, switchOnRate, node):
+	def evaluate_pertinence_switch_on(self, switch_on_rate, node):
 		"""
 		Convert a rate to a True/false choice.
 		"""
 		#TODO : Check power marrgin/respect of previsions...
-		if switchOnRate==0 or node.getSchedule().duration<=0:
+		if switch_on_rate==0 or node.get_schedule().duration<=0:
 			return False
-		isNodeOn = node.isOn()
-		return switchOnRate>40 if isNodeOn else switchOnRate>50 # To avoid swapping
+		is_node_on = node.is_on()
+		return switch_on_rate>40 if is_node_on else switch_on_rate>50 # To avoid swapping
 
-	def getRowsAt(self, now=None):
+	def get_rows_at(self, now=None):
 		"""
 		Return a tuple of datetime and rows for datetime = "now", 
 			with previous (If present) and Next one
@@ -93,42 +93,42 @@ class EmhassStrategy(EnergyStrategy):
 		if now is None:
 			now = datetime.now(self.timezone)
 		# Get row for current timestamp AND previous one and next one.
-		prevRow = None
-		curRow = None
-		nextRow = None
-		prevDT = None
-		curDT = None
-		nextDT = None
+		prev_row = None
+		cur_row = None
+		next_row = None
+		prev_dt = None
+		cur_dt = None
+		next_dt = None
 		stop = False
 		for timestamp, row in self._data.iterrows():
-			prevDT = curDT
-			curDT = nextDT
-			nextDT = timestamp.to_pydatetime()
-			prevRow = curRow
-			curRow = nextRow
-			nextRow = row
+			prev_dt = cur_dt
+			cur_dt = next_dt
+			next_dt = timestamp.to_pydatetime()
+			prev_row = cur_row
+			cur_row = next_row
+			next_row = row
 			if stop: # We are in the right current time range. Keep the next one and exit.
-				return ((prevDT, curDT, nextDT), (prevRow, curRow, nextRow))
-			if nextDT>now:
+				return ((prev_dt, cur_dt, next_dt), (prev_row, cur_row, next_row))
+			if next_dt>now:
 				stop = True
 		if not stop: # should be impossible : Relaunch eval()?
 			self.logger.error("No row in data previsions from EMHASS for current datetime.")
 			return ((None, None, None), (None, None, None))
-		return [[prevDT, curDT, nextDT], [prevRow, curRow, nextRow]]
+		return [[prev_dt, cur_dt, next_dt], [prev_row, cur_row, next_row]]
 
-	def apply(self, cycleDuration, now=None):
+	def apply(self, cycle_duration, now=None):
 		"""
 		This should apply emhass result (eval call) : self._data
 		"""
-		del cycleDuration
+		del cycle_duration
 		if now is None:
 			now = datetime.now(self.timezone)
 		elif now.tzinfo is None:
 			now = self.timezone.localize(now)
-		timestamp, rows = self.getRowsAt(now)
+		timestamp, rows = self.get_rows_at(now)
 		if rows[1] is None: # Case no deferables
 			# Only our devices: others belong to other strategies.
-			self.switchOffAll()
+			self.switch_off_all()
 			return True
 		if rows[0] is None: # !!! But prevous row can be None !!!
 			rows = (rows[1], rows[1]) # Do as Previous row confirm current row
@@ -142,14 +142,14 @@ class EmhassStrategy(EnergyStrategy):
 				(duration + 2*min(a,(duration-a)))/(2*duration),
 				max(duration-2*(duration-a), 0)/(2*duration))
 
-		for index, deferableName in enumerate(self.deferablesKeys):
+		for index, deferable_name in enumerate(self.deferables_keys):
 			vals = [row['P_deferrable'+str(index)] for row in rows]
 			value = max(vals)
 			if value == 0:
-				switchOnRate = 0.0
+				switch_on_rate = 0.0
 			else:
-				switchOnRate = 100 * ( np.dot(vals, rates) ) / value
-			deferable = self.deferables[deferableName]
-			doSwitchOn = self.evaluatePertinenceSwitchOn(switchOnRate, deferable.node)
-			self.switchSchedulable(deferable.node, doSwitchOn)
+				switch_on_rate = 100 * ( np.dot(vals, rates) ) / value
+			deferable = self.deferables[deferable_name]
+			do_switch_on = self.evaluate_pertinence_switch_on(switch_on_rate, deferable.node)
+			self.switch_schedulable(deferable.node, do_switch_on)
 		return True

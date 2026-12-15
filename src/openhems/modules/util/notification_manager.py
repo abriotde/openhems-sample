@@ -28,12 +28,12 @@ class MessageHistory:
 	PURGE_HISTO_IN_DAY = datetime.timedelta(days=1)
 	def __init__(self, message, manager):
 		self.logs = []
-		self.nextSize = self.COMPACT_SIZE # When reach that size, call compact()
-		self.expectedSilence = self.SILENCE_BEFORE_CLEAR
+		self.next_size = self.COMPACT_SIZE # When reach that size, call compact()
+		self.expected_silence = self.SILENCE_BEFORE_CLEAR
 		self.message = message
 		self.manager = manager
 
-	def compactLast(self):
+	def compact_last(self):
 		"""
 		This will 
 		"""
@@ -64,23 +64,23 @@ class MessageHistory:
 		Compact the log to know if ther is lots of messages.
 		"""
 		# self.manager.logger.debug("NotificationManager.compact(%s)", self.logs)
-		size = self.compactLast()
-		self.nextSize = size + self.COMPACT_SIZE
+		size = self.compact_last()
+		self.next_size = size + self.COMPACT_SIZE
 		if size==1:
 			timer = None
-			message = self.getMessage()
+			message = self.get_message()
 		else:
 			if now is None:
 				now = datetime.datetime.now()
 			if self.logs[0].date+datetime.timedelta(days=1)<now:
 				histo = now - self.PURGE_HISTO_IN_DAY
 				self.purge(histo)
-			timer = now+datetime.timedelta(minutes=self.expectedSilence)
+			timer = now+datetime.timedelta(minutes=self.expected_silence)
 			message = self.message
-		self.manager.setTimer(message, timer)
+		self.manager.set_timer(message, timer)
 		# self.manager.logger.debug("NotificationManager.compact() => %s", self.logs)
 
-	def getMessage(self):
+	def get_message(self):
 		"""
 		Display message wich was waiting timer.
 		"""
@@ -119,17 +119,17 @@ class MessageHistory:
 		self.logs.append( MessageLog(now, 1, 1) )
 		size = len(self.logs)
 		if size==1: # Case first message
-			self.manager.setTimer(self.message)
+			self.manager.set_timer(self.message)
 		else:
 			m0 = self.logs[size-2] # Previous message
-			if m0.date+datetime.timedelta(minutes=self.expectedSilence)<now:
-				self.manager.setTimer(self.message)
-				self.expectedSilence = self.SILENCE_BEFORE_CLEAR
-			if size>=self.nextSize:
+			if m0.date+datetime.timedelta(minutes=self.expected_silence)<now:
+				self.manager.set_timer(self.message)
+				self.expected_silence = self.SILENCE_BEFORE_CLEAR
+			if size>=self.next_size:
 				self.compact(now)
 			else:
-				timer = now+datetime.timedelta(minutes=self.expectedSilence)
-				self.manager.setTimer(self.message, timer)
+				timer = now+datetime.timedelta(minutes=self.expected_silence)
+				self.manager.set_timer(self.message, timer)
 		# self.manager.logger.debug("NotificationManager.notify() => %s", self.logs)
 
 class NotificationManager:
@@ -137,19 +137,19 @@ class NotificationManager:
 	This manage notification and choice when to print or to wait more.
 	"""
 
-	def __init__(self, networkUpdater, logger=None):
-		self.networkUpdater = networkUpdater
+	def __init__(self, network_updater, logger=None):
+		self.network_updater = network_updater
 		self.history = {}
 		self.timers = {}
-		self.sortedTimers = {}
-		self.nextPurgeDate =  datetime.datetime.now() \
+		self.sorted_timers = {}
+		self.next_purge_date =  datetime.datetime.now() \
 			 + MessageHistory.PURGE_HISTO_IN_DAY
 		if logger is None:
 			self.logger = logging.getLogger(__file__)
 		else:
 			self.logger = logger
 
-	def setTimer(self, message, timer=None):
+	def set_timer(self, message, timer=None):
 		"""
 		The goal of this function is to delay a notification for a kind of message.
 		 This delay will be checked on self.loop()
@@ -158,10 +158,10 @@ class NotificationManager:
 		# for line in traceback.format_stack(): print(line)
 		if timer is None:
 			self.logger.info("NotificationManager : notify on dashboard '%s'", message)
-			self.networkUpdater.notify(message)
+			self.network_updater.notify(message)
 		else:
 			self.timers[message] = timer
-			self.sortedTimers = None
+			self.sorted_timers = None
 
 	def loop(self, now=None):
 		"""
@@ -172,29 +172,29 @@ class NotificationManager:
 		if now is None:
 			now = datetime.datetime.now()
 		# Refresh sortedTimers (A cache to improve next step)
-		if self.sortedTimers is None and len(self.timers)>0:
-			self.sortedTimers = sorted(self.timers.items(), key=lambda x: x[1])
+		if self.sorted_timers is None and len(self.timers)>0:
+			self.sorted_timers = sorted(self.timers.items(), key=lambda x: x[1])
 		# emit all oldest timer wich need to be notify
-		if self.sortedTimers is not None:
+		if self.sorted_timers is not None:
 			i = 0
-			for i,timer in enumerate(self.sortedTimers):
+			for i,timer in enumerate(self.sorted_timers):
 				if timer[1]<=now:
-					message = self.networkUpdater.notify(
-						self.history[timer[0]].getMessage()
+					message = self.network_updater.notify(
+						self.history[timer[0]].get_message()
 					)
 					del self.timers[message]
 				else:
 					break
 			if i>0:
-				self.sortedTimers = self.sortedTimers[i:]
+				self.sorted_timers = self.sorted_timers[i:]
 
 		# Purge
-		if self.nextPurgeDate<now:
+		if self.next_purge_date<now:
 			histo = now - MessageHistory.PURGE_HISTO_IN_DAY
 			for message,elem in self.history.items():
 				if elem.purge(histo, True):
 					self.history.pop(message)
-			self.nextPurgeDate =  now + MessageHistory.PURGE_HISTO_IN_DAY
+			self.next_purge_date =  now + MessageHistory.PURGE_HISTO_IN_DAY
 
 	def notify(self, message):
 		"""

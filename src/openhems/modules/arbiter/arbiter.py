@@ -60,10 +60,10 @@ class Arbiter:
 		self._pending = {} # node id => persistent request not done yet
 		self._seq = 0
 		self.decisions = [] # Decisions of the last apply()
-		self.inOverLoadMode = False # In over load mode, we have nodes deactivated for safety
+		self.in_over_load_mode = False # In over load mode, we have nodes deactivated for safety
 
 	# ----- Sources
-	def setPrecedence(self, sources):
+	def set_precedence(self, sources):
 		"""
 		:param sources: Ids of sources, from the most to the less important
 		  (strategies in the configuration order). Others sources are less important.
@@ -73,7 +73,7 @@ class Arbiter:
 	def _rank(self, source):
 		return self._precedence.get(source, len(self._precedence))
 
-	def _setSource(self, source):
+	def _set_source(self, source):
 		"""
 		Tell the server who is acting (Recorded in history with the decisions).
 		:return: the previous source.
@@ -81,33 +81,33 @@ class Arbiter:
 		server = getattr(self.network, "server", None)
 		if server is None:
 			return None
-		previous = server.getSource()
-		server.setSource(source)
+		previous = server.get_source()
+		server.set_source(source)
 		return previous
 
 	# ----- Requests
 	@staticmethod
 	def _priority(node):
-		return node.getPriority() if hasattr(node, "getPriority") else 0
+		return node.get_priority() if hasattr(node, "get_priority") else 0
 
-	def canSwitchOn(self, node):
+	def can_switch_on(self, node):
 		"""
 		Advice for a source before asking to switch on 'node' : would it be accepted now?
 		The power margin is shared with devices of higher priority already requested.
 		:return: tuple (True, None) or (False, why)
 		"""
-		if not node.isActivate():
+		if not node.is_activate():
 			return False, f"Can't switch on '{node.id}' due to deactivation for margin power security."
-		margin = self.network.getMarginPowerOn()
+		margin = self.network.get_margin_power_on()
 		priority = self._priority(node)
 		for request in self._requests:
 			other = request.node
-			if (request.on and other is not node and not other.isOn()
+			if (request.on and other is not node and not other.is_on()
 					and self._priority(other)>=priority):
-				margin -= other.getMaxPower()
-		if node.getMaxPower()>margin:
+				margin -= other.get_max_power()
+		if node.get_max_power()>margin:
 			return False, (f"Not enough power margin ({margin}) to switch on '{node.id}'"
-				f" witch need {node.getMaxPower()} W.")
+				f" witch need {node.get_max_power()} W.")
 		return True, None
 
 	def submit(self, node, on:bool, source:str, reason:str=None, *,
@@ -128,26 +128,26 @@ class Arbiter:
 		Order executed immediately, for safety (over-load, constraints, regulation...)
 		:return: the state of the node after (like Node.switchOn())
 		"""
-		previous = self._setSource(source)
+		previous = self._set_source(source)
 		try:
-			return node.switchOn(on, register=register, reason=reason)
+			return node.switch_on(on, register=register, reason=reason)
 		finally:
 			if previous is not None:
-				self._setSource(previous)
+				self._set_source(previous)
 
 	# ----- Decision
 	def _resolve(self, requests):
 		"""
 		Keep one request by node : the one from the most important source, then the last one.
 		"""
-		byNode = {}
+		by_node = {}
 		for request in requests:
-			byNode.setdefault(request.node.id, []).append(request)
+			by_node.setdefault(request.node.id, []).append(request)
 		chosen = []
-		for nodeRequests in byNode.values():
-			nodeRequests.sort(key=lambda r: (self._rank(r.source), -r.seq))
-			winner = nodeRequests[0]
-			for loser in nodeRequests[1:]:
+		for node_requests in by_node.values():
+			node_requests.sort(key=lambda r: (self._rank(r.source), -r.seq))
+			winner = node_requests[0]
+			for loser in node_requests[1:]:
 				if loser.on != winner.on and loser.source != winner.source:
 					self.logger.info(
 						"Arbiter : '%s' asked by '%s' to switch %s, but '%s' asked to switch %s.",
@@ -165,12 +165,12 @@ class Arbiter:
 		:return: True if the node is now in the wanted state
 		"""
 		node = request.node
-		previous = self._setSource(request.source)
+		previous = self._set_source(request.source)
 		try:
-			state = node.switchOn(request.on, register=request.register, reason=request.reason)
+			state = node.switch_on(request.on, register=request.register, reason=request.reason)
 		finally:
 			if previous is not None:
-				self._setSource(previous)
+				self._set_source(previous)
 		applied = state==request.on
 		if applied:
 			self.logger.info("Arbiter : switch %s '%s' (%s%s).", "on" if request.on else "off",
@@ -194,12 +194,12 @@ class Arbiter:
 		requests, self._requests = self._requests, []
 		submitted = {request.node.id for request in requests}
 		# Persistent requests not done are retried, unless a source asked something else.
-		for nodeId, request in list(self._pending.items()):
-			if nodeId in submitted:
-				del self._pending[nodeId]
+		for node_id, request in list(self._pending.items()):
+			if node_id in submitted:
+				del self._pending[node_id]
 			else:
 				self.logger.debug("Arbiter : retry to switch %s '%s'.",
-					"on" if request.on else "off", nodeId)
+					"on" if request.on else "off", node_id)
 				requests.append(request)
 		chosen = self._resolve(requests)
 		offs = [r for r in chosen if not r.on]
@@ -208,10 +208,10 @@ class Arbiter:
 		for request in offs + ons:
 			node = request.node
 			done = False
-			if node.isOn()==request.on: # Nothing to do
+			if node.is_on()==request.on: # Nothing to do
 				done = True
 			elif request.on:
-				done = self._switchOn(request)
+				done = self._switch_on(request)
 			else:
 				done = self._execute(request)
 			if done:
@@ -222,16 +222,16 @@ class Arbiter:
 				self._pending.pop(node.id, None)
 		return self.decisions
 
-	def _switchOn(self, request):
+	def _switch_on(self, request):
 		"""
 		Switch on if the device is active and fits in the power margin (consumed by previous ones).
 		"""
 		node = request.node
-		if not node.isActivate():
+		if not node.is_activate():
 			why = "Deactivated for margin power security."
-		elif node.getMaxPower()>self.network.getMarginPowerOn():
-			why = (f"Not enough power margin ({self.network.getMarginPowerOn()}) "
-				f"for {node.getMaxPower()} W.")
+		elif node.get_max_power()>self.network.get_margin_power_on():
+			why = (f"Not enough power margin ({self.network.get_margin_power_on()}) "
+				f"for {node.get_max_power()} W.")
 		else:
 			return self._execute(request)
 		self.logger.info("Arbiter : can't switch on '%s' (%s) : %s", node.id, request.source, why)
@@ -240,46 +240,46 @@ class Arbiter:
 		return False
 
 	# ----- Safety
-	def _disableDevicesDue2OverLoad(self, marginPowerOn):
+	def _disable_devices_due2_over_load(self, margin_power_on):
 		"""
 		Disable devices due to over-load, starting from the less priority.
 		"""
 		# sorted() : never sort the list cached by the network.
-		elems = sorted(self.network.getAll("switch"), key=lambda x:x.getPriority())
+		elems = sorted(self.network.get_all("switch"), key=lambda x:x.get_priority())
 		for elem in elems:
-			if marginPowerOn<0 and elem.isSwitchable() and elem.isOn():
-				power = elem.getCurrentPower()
+			if margin_power_on<0 and elem.is_switchable() and elem.is_on():
+				power = elem.get_current_power()
 				self.logger.info("Switch off '%s' due to missing power margin.", elem.id)
 				if self.force(elem, False, "overload", "Missing power margin"):
 					self.logger.error("DevicesDue2OverLoad: Fail switch off '%s'.", elem.id)
 				else:
-					marginPowerOn += power
-					elem.setActivate(False)
-					self.inOverLoadMode = True
+					margin_power_on += power
+					elem.set_activate(False)
+					self.in_over_load_mode = True
 
-	def checkOverload(self):
+	def check_overload(self):
 		"""
 		For safety, Avoid over-load, check margin power.
 		If margin power is used, we switch off devices (and deactivate them
 		until there is enough margin).
 		:return: the margin power
 		"""
-		marginPowerOn = self.network.getMarginPowerOn()
-		self.logger.debug("Security margin power:%s",marginPowerOn)
-		if marginPowerOn<0: # Need to switch off (deactivate) some nodes
+		margin_power_on = self.network.get_margin_power_on()
+		self.logger.debug("Security margin power:%s",margin_power_on)
+		if margin_power_on<0: # Need to switch off (deactivate) some nodes
 			self.logger.warning(
 				"Margin power On is negativ (%f): Need to sitch off devices.",
-				marginPowerOn)
-			self._disableDevicesDue2OverLoad(marginPowerOn)
-		elif self.inOverLoadMode and marginPowerOn>0: # Try to re-activate nodes
-			inOverLoadMode = False
+				margin_power_on)
+			self._disable_devices_due2_over_load(margin_power_on)
+		elif self.in_over_load_mode and margin_power_on>0: # Try to re-activate nodes
+			in_over_load_mode = False
 			# start from the bigest priority (default order)
-			for elem in self.network.getAll("switch"):
-				if not elem.isActivate():
-					if elem.getMaxPower()<=marginPowerOn: # re-activate the node
-						elem.setActivate(True)
+			for elem in self.network.get_all("switch"):
+				if not elem.is_activate():
+					if elem.get_max_power()<=margin_power_on: # re-activate the node
+						elem.set_activate(True)
 						# Do just one at each loop for safety
-						return marginPowerOn
-					inOverLoadMode = True
-			self.inOverLoadMode = inOverLoadMode
-		return marginPowerOn
+						return margin_power_on
+					in_over_load_mode = True
+			self.in_over_load_mode = in_over_load_mode
+		return margin_power_on

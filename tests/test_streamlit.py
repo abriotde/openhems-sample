@@ -74,7 +74,7 @@ class TestStreamlit(unittest.TestCase):
             logger=logger,
             configurator=None,
             translations={"web": {"defaultTooltip": "Default: tooltip"}},
-            vpnDriver=None,
+            vpn_driver=None,
             network=self.network
         )
         # Run the Streamlit app

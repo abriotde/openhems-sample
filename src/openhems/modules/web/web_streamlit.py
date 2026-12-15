@@ -27,7 +27,7 @@ from openhems.modules.util import (
 from openhems.modules.web.driver_vpn import (
 	VpnDriverIncronClient, VpnDriverWireguard
 )
-from openhems.modules.util import getLogger as OpenHEMSGetLogger
+from openhems.modules.util import get_logger as OpenHEMSGetLogger
 
 @st.cache_data
 def get_http_configuration():
@@ -51,7 +51,7 @@ def get_logger():
         loglevel="info",
         logformat="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         logfile=get_http_configuration().get("log_path", ""),
-        inDocker=False
+        in_docker=False
     )
     return logger
 
@@ -74,11 +74,11 @@ class OpenhemsHTTPServer():
             configurator = ConfigurationManager(self.logger)
         if isinstance(configurator, str):
             self.yaml_config_file_path = configurator
-            configurator.defaultPath = ConfigurationManager.DEFAULT_PATH
+            configurator.default_path = ConfigurationManager.DEFAULT_PATH
             configurator = ConfigurationManager(self.logger)
-            configurator.addYamlConfig(Path(self.yaml_config_file_path))
+            configurator.add_yaml_config(Path(self.yaml_config_file_path))
         else:
-            self.yaml_config_file_path = configurator.getMainYamlConfFilepath()
+            self.yaml_config_file_path = configurator.get_main_yaml_conf_filepath()
         self.configurator = configurator
         lang = configurator.get("localization.language")
         self.lang = lang
@@ -165,7 +165,7 @@ class OpenhemsHTTPServer():
         st.session_state.lang = session_data.get("lang")
         configurator = ConfigurationManager(pathlist=session_data.get("paths"))
         st.session_state.configurator = configurator
-        st.session_state.configurator_path = configurator.getMainYamlConfFilepath()
+        st.session_state.configurator_path = configurator.get_main_yaml_conf_filepath()
         st.session_state.conf_has_updated_running = False # Will be true when it will be updated
 
     @staticmethod

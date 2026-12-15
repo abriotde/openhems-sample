@@ -12,5 +12,6 @@ class UnixSocketAction(Enum):
     GET_SCHEDULE = "get_schedule"
     UPDATE_SCHEDULE = "update_schedule"
     LIST_COMPONENTS = "list_components"
+    GET_TIMELINE = "get_timeline"
 
 SOCKET_PATH = "/tmp/openhems.sock"

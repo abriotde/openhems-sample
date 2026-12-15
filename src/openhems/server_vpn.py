@@ -9,8 +9,8 @@ More informations on https://openhomesystem.com/
 import sys
 import logging
 from pathlib import Path
-openhemsPath = Path(__file__).parents[1]
-sys.path.append(str(openhemsPath))
+OPENHEMS_PATH = Path(__file__).parents[1]
+sys.path.append(str(OPENHEMS_PATH))
 # pylint: disable=wrong-import-position
 from openhems.modules.web.driver_vpn import VpnDriverIncronServer
 logger = logging.getLogger(__name__)

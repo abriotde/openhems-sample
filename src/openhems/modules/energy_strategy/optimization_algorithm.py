@@ -54,7 +54,7 @@ class OptimizationAlgorithm:
 		target:float
 
 		def __repr__(self):
-			nodes = [(node.name+"="+str(node.requestedPower)) for node in self.solution if node.isUsable]
+			nodes = [(node.name+"="+str(node.requested_power)) for node in self.solution if node.is_usable]
 			return f"Solution(solution={nodes}, target={self.target})"
 
 	@dataclass
@@ -63,10 +63,10 @@ class OptimizationAlgorithm:
 		This is a storage class for Node parameters 
 		used for OptimizationAlgorithm
 		"""
-		initialTemperature:float
-		minTemperature:float
-		coolingFactor:float
-		maxNumberOfIteration:int
+		initial_temperature:float
+		min_temperature:float
+		cooling_factor:float
+		max_number_of_iteration:int
 
 	@dataclass
 	class Node:
@@ -74,15 +74,15 @@ class OptimizationAlgorithm:
 		This is a storage class for Node parameters 
 		used for OptimizationAlgorithm
 		"""
-		powerMax: float
-		powerValues: dict
-		currentPower: float
-		requestedPower: float
+		power_max: float
+		power_values: dict
+		current_power: float
+		requested_power: float
 		name: str
 		state: bool
-		isUsable: bool
-		isWaiting: bool
-		canChangePower: bool
+		is_usable: bool
+		is_waiting: bool
+		can_change_power: bool
 
 	@dataclass
 	class Prices:
@@ -92,43 +92,43 @@ class OptimizationAlgorithm:
 		buy:float
 		offpeak:float
 		sell:float
-		sellTax:float
+		sell_tax:float
 
 
-	def __init__(self, *, initialTemp:float=1000, minTemp:float=0.1, coolingFactor:float=0.95,
-		maxIterationNumber:int=1000,logger=None, algo=Algorithme.GENETIC):
+	def __init__(self, *, initialTemp:float=1000, min_temp:float=0.1, cooling_factor:float=0.95,
+		max_iteration_number:int=1000,logger=None, algo=Algorithme.GENETIC):
 		self.logger = logger
 		"""Initialize the algorithm with values"""
-		self.algoParams = OptimizationAlgorithm.SimulatedAnnealingAlgorithmParams(
-			initialTemp, minTemp, coolingFactor, maxIterationNumber
+		self.algo_params = OptimizationAlgorithm.SimulatedAnnealingAlgorithmParams(
+			initialTemp, min_temp, cooling_factor, max_iteration_number
 		)
-		self._totalPowerOfInitialEquipments: float = 0
-		self._netConsumption: float = 0
-		self.solarProduction: float = 0
+		self._total_power_of_initial_equipments: float = 0
+		self._net_consumption: float = 0
+		self.solar_production: float = 0
 		self._equipments: list[OptimizationAlgorithm.Node] = []
 		self.logger.info(
 			"Initializing the SimulatedAnnealingAlgorithm with "
 			"initialTemp=%.2f minTemp=%.2f _coolingFactor=%.2f max_iterations_number=%d",
-			self.algoParams.initialTemperature, self.algoParams.minTemperature,
-			self.algoParams.coolingFactor, self.algoParams.maxNumberOfIteration,
+			self.algo_params.initial_temperature, self.algo_params.min_temperature,
+			self.algo_params.cooling_factor, self.algo_params.max_number_of_iteration,
 		)
 		self.algo = algo
 		self.prices = None
 		# pylint: disable=import-error, import-outside-toplevel
 
-	def takeStep(self, x):
+	def take_step(self, x):
 		"""
 		Function to determine neightboor for scipy.optimize.basinhopping
 		"""
 		i = random.randint(0, len(x)-1)
 		y = copy.deepcopy(x)
 		current = int(round(x[i]))
-		values =  range(len(self._equipments[i].powerValues))
+		values =  range(len(self._equipments[i].power_values))
 		y[i] = np.random.choice([v for v in values if v != current])
 		# Re-round values
 		for idx,v in enumerate(y):
-			roundedValue = int(round(v))
-			y[idx] = roundedValue
+			rounded_value = int(round(v))
+			y[idx] = rounded_value
 		# print("take_step(",x,",",i,") :",y)
 		return y
 
@@ -136,25 +136,26 @@ class OptimizationAlgorithm:
 		"""
 		Objective function to optimize for scipy.optimize.basinhopping
 		"""
-		devicesConsumption = 0
+		devices_consumption = 0
 		for i,v in enumerate(x):
 			idx = int(round(v))
-			values = self._equipments[i].powerValues
+			values = self._equipments[i].power_values
 			# print(f"idx:{idx} for:{v} {values[i].name}")
 			l = len(values)
 			idx = idx if idx<l else l-1
-			devicesConsumption += values[idx]
-		newConsumption = self._netConsumption-self._totalPowerOfInitialEquipments+devicesConsumption
-		elseConsumption = devicesConsumption-self._totalPowerOfInitialEquipments
-		if newConsumption<0:
-			newPrice = newConsumption*self.prices.sell
+			devices_consumption += values[idx]
+		new_consumption = (self._net_consumption-self._total_power_of_initial_equipments
+			+devices_consumption)
+		else_consumption = devices_consumption-self._total_power_of_initial_equipments
+		if new_consumption<0:
+			new_price = new_consumption*self.prices.sell
 		else:
-			newPrice = newConsumption*self.prices.buy
-		if elseConsumption<0:
-			elsePrice = elseConsumption*self.prices.sell
+			new_price = new_consumption*self.prices.buy
+		if else_consumption<0:
+			else_price = else_consumption*self.prices.sell
 		else:
-			elsePrice = elseConsumption*self.prices.offpeak
-		ratio = newPrice-elsePrice
+			else_price = else_consumption*self.prices.offpeak
+		ratio = new_price-else_price
 		# print("objective(",x,") :",ratio)
 		return ratio
 
@@ -165,12 +166,12 @@ class OptimizationAlgorithm:
 		# Generate an initial solution
 		solution = scipy.optimize.basinhopping(
 			self.objective,
-			[d.requestedPower for d in self._equipments],
+			[d.requested_power for d in self._equipments],
 			niter=100,
 			T=1.0,       # Temperature parameter
 			stepsize=1, # Initial step size (not used in take_step, but required)
 			minimizer_kwargs={"method": "Powell", "options": {"maxiter": 0}},  # Skip local minimization
-			take_step=self.takeStep,
+			take_step=self.take_step,
 			stepwise_factor=0.99999
 			# accept_test=None,
 			# callback=myfCB,
@@ -183,33 +184,33 @@ class OptimizationAlgorithm:
 		self.logger.debug("Solution: %s", solution)
 		return solution
 
-	def coreSimulatedAnnealing2(self):
+	def core_simulated_annealing2(self):
 		"""
 		Custum implementation based on IA
 		"""
-		initialState = [v.currentPower for v in self._equipments]
-		current = OptimizationAlgorithm.Solution(initialState, self.objective(initialState))
-		temp = self.algoParams.initialTemperature
-		for _ in range(self.algoParams.maxNumberOfIteration):
+		initial_state = [v.current_power for v in self._equipments]
+		current = OptimizationAlgorithm.Solution(initial_state, self.objective(initial_state))
+		temp = self.algo_params.initial_temperature
+		for _ in range(self.algo_params.max_number_of_iteration):
 			# Generate neighbor by flipping one random variable
 			neighbor = OptimizationAlgorithm.Solution(current.solution.copy(), 0)
 			# Choose a random value in the vector
 			idx = int(np.random.randint(0, len(neighbor.solution)))
-			currentVal = neighbor.solution[idx]
-			allowedValues = self._equipments[idx].powerValues
-			neighbor.solution[idx] = np.random.choice([v for v in allowedValues if v != currentVal])
+			current_val = neighbor.solution[idx]
+			allowed_values = self._equipments[idx].power_values
+			neighbor.solution[idx] = np.random.choice([v for v in allowed_values if v != current_val])
 			neighbor.target = self.objective(neighbor.solution)
-			costDiff = neighbor.target - current.target
+			cost_diff = neighbor.target - current.target
 			# Accept better solutions or worse with a probability
-			if costDiff < 0 or np.exp(-costDiff / temp) > np.random.rand():
+			if cost_diff < 0 or np.exp(-cost_diff / temp) > np.random.rand():
 				current = neighbor
 			# Cool down temperature
 			temp *= 0.95
 		return current
 
-	def run(self, devices:list[OutNode], powerConsumption:float,
-			solarPowerProduction:float, *, sellCost:float, buyCost:float,
-			batterySoc:float=0.0, offpeakPrice:float=0.0):
+	def run(self, devices:list[OutNode], power_consumption:float,
+			solar_power_production:float, *, sell_cost:float, buy_cost:float,
+			battery_soc:float=0.0, offpeak_price:float=0.0):
 		"""The entrypoint of the algorithm:
 		You should give:
 			- devices: a list of OutNode devices
@@ -226,10 +227,10 @@ class OptimizationAlgorithm:
 			- totalPowerConsumption: the total of power consumption for 
 			  all _equipments which should be activated (state=True)
 		"""
-		del batterySoc
+		del battery_soc
 		if ( len(devices)==0 or
 				any(x is None for x in [
-					powerConsumption, solarPowerProduction, sellCost, buyCost, offpeakPrice
+					power_consumption, solar_power_production, sell_cost, buy_cost, offpeak_price
 				]) ):
 			self.logger.warning(
 				"Not all informations are available for Simulated"
@@ -239,64 +240,64 @@ class OptimizationAlgorithm:
 		self.logger.debug(
 			"Calling simulatedAnnealing with powerConsumption=%.2f, solarPowerProduction=%.2f"
 			"sellCost=%.2f, buyCost=%.2f, offpeakCost=%.2f%% devices=%s",
-			powerConsumption, solarPowerProduction, sellCost, buyCost, offpeakPrice, devices,
+			power_consumption, solar_power_production, sell_cost, buy_cost, offpeak_price, devices,
 		)
-		self.prices = OptimizationAlgorithm.Prices(buyCost, offpeakPrice, sellCost, 0.3)
-		self._netConsumption = powerConsumption
-		self.solarProduction = solarPowerProduction
+		self.prices = OptimizationAlgorithm.Prices(buy_cost, offpeak_price, sell_cost, 0.3)
+		self._net_consumption = power_consumption
+		self.solar_production = solar_power_production
 		self._equipments = []
 		for device in devices:
-			powerValues = device.getControlledPowerValues() if device.isControlledPower()\
-				else {0: 0, 1: device.getMaxPower()}
+			power_values = device.get_controlled_power_values() if device.is_controlled_power()\
+				else {0: 0, 1: device.get_max_power()}
 			self._equipments.append(
 				OptimizationAlgorithm.Node(
-					powerMax=device.getMaxPower(),
-					powerValues=powerValues,
-					currentPower=device.getCurrentPower(),
-					requestedPower=device.getCurrentPower(),
+					power_max=device.get_max_power(),
+					power_values=power_values,
+					current_power=device.get_current_power(),
+					requested_power=device.get_current_power(),
 					name=device.id,
-					state=device.isOn(),
-					isUsable=device.isActivate(),
-					isWaiting=False,
-					canChangePower=True
+					state=device.is_on(),
+					is_usable=device.is_activate(),
+					is_waiting=False,
+					can_change_power=True
 				)
 			)
 		self.logger.debug("enabled _equipments are: %s", self._equipments)
 		match self.algo:
 			case Algorithme.SIMULATED_ANNEAALING_SOLAROPTIMIZER:
-				best = self.coreSimulatedAnnealing()
+				best = self.core_simulated_annealing()
 			case Algorithme.SIMULATED_ANNEAALING_CUSTOM:
-				best = self.coreSimulatedAnnealing2()
+				best = self.core_simulated_annealing2()
 			case Algorithme.BASIN_HOPPING_SCIPY:
 				best = self.bassinhopping()
 			case Algorithme.GENETIC:
-				best = self.geneticAlgorithm()
+				best = self.genetic_algorithm()
 		self.logger.debug("Best solution: %s", best)
 		return (
 			best.solution,
 			best.target,
-			OptimizationAlgorithm.devicesConsumption(best.solution),
+			OptimizationAlgorithm.devices_consumption(best.solution),
 		)
 
-	def coreSimulatedAnnealing(self):
+	def core_simulated_annealing(self):
 		"""
 		Core algorithm of simulated annealing
 		"""
 		# Generate an initial solution
 		current = OptimizationAlgorithm.Solution(None,None)
 		neighbor = OptimizationAlgorithm.Solution(None,None)
-		current.solution = self.generateInitialSolution(self._equipments)
-		best = OptimizationAlgorithm.Solution(current.solution, self.evalTarget(current.solution))
-		temperature = self.algoParams.initialTemperature
+		current.solution = self.generate_initial_solution(self._equipments)
+		best = OptimizationAlgorithm.Solution(current.solution, self.eval_target(current.solution))
+		temperature = self.algo_params.initial_temperature
 		# self.logger.debug("OptimizationAlgorithm.run(%s)", self.algoParams)
-		for _ in range(self.algoParams.maxNumberOfIteration):
+		for _ in range(self.algo_params.max_number_of_iteration):
 			# Generate a neighbor
-			current.target = self.evalTarget(current.solution)
+			current.target = self.eval_target(current.solution)
 			# self.logger.debug("Current : %s", current)
 
 			# Calculate objectives for the current solution and the neighbor
 			neighbor.solution = self._equipmentswap(current.solution)
-			neighbor.target = self.evalTarget(neighbor.solution)
+			neighbor.target = self.eval_target(neighbor.solution)
 			# self.logger.debug("Neighbor : %s", neighbor)
 
 			# Accept the neighbor if its objective is better
@@ -304,7 +305,7 @@ class OptimizationAlgorithm:
 			if neighbor.target<current.target:
 				self.logger.debug("---> Keeping the neighbor objective : %s", neighbor)
 				current.solution = neighbor.solution
-				goal = self.evalTarget(best.solution)
+				goal = self.eval_target(best.solution)
 				if neighbor.target<goal:
 					self.logger.debug("---> This is the best so far")
 					best = neighbor
@@ -323,128 +324,128 @@ class OptimizationAlgorithm:
 				# else: self.logger.debug("--> Not accepting")
 
 			# Reduce the temperature
-			temperature *= self.algoParams.coolingFactor
+			temperature *= self.algo_params.cooling_factor
 			# self.logger.debug(" !! Temperature %.2f", temperature)
-			if temperature < self.algoParams.minTemperature:
+			if temperature < self.algo_params.min_temperature:
 				break
 		return best
 
-	def evalTarget2(self, solution):
+	def eval_target2(self, solution):
 		"""
 		Custom implementation of evalTarget()
 		"""
-		basedConsumption = self._netConsumption-self._totalPowerOfInitialEquipments
-		devicesConsumption = OptimizationAlgorithm.devicesConsumption(solution)
-		newConsumption = basedConsumption+devicesConsumption
+		based_consumption = self._net_consumption-self._total_power_of_initial_equipments
+		devices_consumption = OptimizationAlgorithm.devices_consumption(solution)
+		new_consumption = based_consumption+devices_consumption
 		# Price if we use this consumption
-		if newConsumption<0:
-			newPrice = newConsumption*self.prices.sell
+		if new_consumption<0:
+			new_price = new_consumption*self.prices.sell
 		else:
-			newPrice = newConsumption*self.prices.buy
+			new_price = new_consumption*self.prices.buy
 		# Price if we report consumption on night
-		if basedConsumption<0:
-			elsePrice = basedConsumption*self.prices.sell
+		if based_consumption<0:
+			else_price = based_consumption*self.prices.sell
 		else:
-			elsePrice = basedConsumption*self.prices.offpeak
-		ratio = newPrice-elsePrice
+			else_price = based_consumption*self.prices.offpeak
+		ratio = new_price-else_price
 		self.logger.debug("evalTarget2(%s) : %s",solution,ratio)
 		return ratio
 
-	def evalTarget(self, solution) -> float:
+	def eval_target(self, solution) -> float:
 		"""
 		Calculate the objective: minimize the surplus of solar production
 		discharges = 0 if netConsumption >= 0 else -netConsumption
 		solarConsumption = min(solarProduction, solarProduction - discharges)
 		totalConsumption = netConsumption + solarConsumption
 		"""
-		totalEquipmentPower = OptimizationAlgorithm.devicesConsumption(solution)
-		return self.evalTargetCB(totalEquipmentPower)
+		total_equipment_power = OptimizationAlgorithm.devices_consumption(solution)
+		return self.eval_target_cb(total_equipment_power)
 
 	@functools.lru_cache(maxsize=10000)
-	def evalTargetCB(self, totalEquipmentPower):
+	def eval_target_cb(self, total_equipment_power):
 		"""
 		Callback of evalTarget() used for cache because 'solution' is unhashable
 		"""
-		totalEquipmentPowerDiff = totalEquipmentPower - self._totalPowerOfInitialEquipments
-		newNetConsumption = self._netConsumption + totalEquipmentPowerDiff
-		if newNetConsumption < 0:
-			newImport = 0
-			newDischarges = -newNetConsumption
+		total_equipment_power_diff = total_equipment_power - self._total_power_of_initial_equipments
+		new_net_consumption = self._net_consumption + total_equipment_power_diff
+		if new_net_consumption < 0:
+			new_import = 0
+			new_discharges = -new_net_consumption
 		else:
-			newImport = newNetConsumption
-			newDischarges = 0
-		newSolarConsumption = min(
-			self.solarProduction, self.solarProduction - newDischarges
+			new_import = new_net_consumption
+			new_discharges = 0
+		new_solar_consumption = min(
+			self.solar_production, self.solar_production - new_discharges
 		)
-		newTotalConsumption = (
-			newNetConsumption + newDischarges
-		) + newSolarConsumption
+		new_total_consumption = (
+			new_net_consumption + new_discharges
+		) + new_solar_consumption
 		self.logger.debug(
 			"Objective: this solution adds %.3fW to the initial consumption."
 			"New net consumption=%.3fW. New discharges=%.3fW. New total consumption=%.3fW",
-			totalEquipmentPowerDiff, newNetConsumption, newDischarges, newTotalConsumption,
+			total_equipment_power_diff, new_net_consumption, new_discharges, new_total_consumption,
 		)
-		forcedSellCost = self.prices.sell * (1.0 - self.prices.sellTax / 100.0)
-		if self.prices.buy + forcedSellCost == 0:
+		forced_sell_cost = self.prices.sell * (1.0 - self.prices.sell_tax / 100.0)
+		if self.prices.buy + forced_sell_cost == 0:
 			self.logger.warning(
 				"Buy cost and forced sell cost are <= 0. "
 				"Objective is set to 0.0"
 			)
-			importCoefficients = 0.0
-			dischargeCoefficients = 0.0
+			import_coefficients = 0.0
+			discharge_coefficients = 0.0
 		else:
-			importCoefficients = (self.prices.buy) / (self.prices.buy + forcedSellCost)
-			dischargeCoefficients = (forcedSellCost) / (self.prices.buy + forcedSellCost)
-		return importCoefficients * newImport + dischargeCoefficients * newDischarges
+			import_coefficients = (self.prices.buy) / (self.prices.buy + forced_sell_cost)
+			discharge_coefficients = (forced_sell_cost) / (self.prices.buy + forced_sell_cost)
+		return import_coefficients * new_import + discharge_coefficients * new_discharges
 
-	def generateInitialSolution(self, solution):
+	def generate_initial_solution(self, solution):
 		"""
 		Generate the initial solution (which is the solution given in argument) 
 		and calculate the total initial power
 		"""
-		self._totalPowerOfInitialEquipments = OptimizationAlgorithm.devicesConsumption(solution)
+		self._total_power_of_initial_equipments = OptimizationAlgorithm.devices_consumption(solution)
 		return copy.deepcopy(solution)
 
 	@staticmethod
-	def devicesConsumption(solution):
+	def devices_consumption(solution):
 		"""
 		The total power consumption for all active equipment
 		"""
-		return sum(equipment.requestedPower
+		return sum(equipment.requested_power
 			for equipment in solution if equipment.state)
 
-	def evalNewPower(self, equipment):
+	def eval_new_power(self, equipment):
 		"""
 		Calculate a new power
 		"""
 		choices = []
-		powerMinToUse = equipment.powerValues[0]
-		if equipment.currentPower > powerMinToUse:
+		power_min_to_use = equipment.power_values[0]
+		if equipment.current_power > power_min_to_use:
 			choices.append(-1)
-		if equipment.currentPower < equipment.powerMax:
+		if equipment.current_power < equipment.power_max:
 			choices.append(1)
 
 		if len(choices) <= 0:
 			# No changes
-			return equipment.currentPower
+			return equipment.current_power
 		# Find the index of closest power possible value
-		currentPowerIndex, currentPowerValue = min(
-			equipment.powerValues.items(),
-			key=lambda x: abs(equipment.currentPower - x[1])
+		current_power_index, current_power_value = min(
+			equipment.power_values.items(),
+			key=lambda x: abs(equipment.current_power - x[1])
 		)
-		requestedPowerIdx = random.choice(choices) + currentPowerIndex
-		requestedPowerIdx = max(requestedPowerIdx, 0)
-		if len(equipment.powerValues) <= requestedPowerIdx:
-			requestedPowerIdx = len(equipment.powerValues) - 1
-		requestedPower = equipment.powerValues.get(requestedPowerIdx)
-		self.logger.debug("Change power to %d, currentPower=%d", requestedPower, currentPowerValue)
-		return requestedPower
+		requested_power_idx = random.choice(choices) + current_power_index
+		requested_power_idx = max(requested_power_idx, 0)
+		if len(equipment.power_values) <= requested_power_idx:
+			requested_power_idx = len(equipment.power_values) - 1
+		requested_power = equipment.power_values.get(requested_power_idx)
+		self.logger.debug("Change power to %d, currentPower=%d", requested_power, current_power_value)
+		return requested_power
 
 	def _equipmentswap(self, solution):
 		"""Swap the state of a random equipment"""
 		neighbor = copy.deepcopy(solution)
 
-		usable = [eqt for eqt in neighbor if eqt.isUsable]
+		usable = [eqt for eqt in neighbor if eqt.is_usable]
 
 		if len(usable) <= 0:
 			return neighbor
@@ -452,75 +453,75 @@ class OptimizationAlgorithm:
 		equipment = random.choice(usable)
 
 		state = equipment.state
-		canChangePower = equipment.canChangePower
-		isWaiting = equipment.isWaiting
+		can_change_power = equipment.can_change_power
+		is_waiting = equipment.is_waiting
 
 		# Current power is the last requestedPower
 		# currentPower = equipment.requestedPower
-		powerMax = equipment.powerMax
-		if canChangePower:
-			powerMin = equipment.powerValues[0]
+		power_max = equipment.power_max
+		if can_change_power:
+			power_min = equipment.power_values[0]
 		else:
 			# If power is not manageable, min = max
-			powerMin = powerMax
+			power_min = power_max
 
-		if (not canChangePower and isWaiting) or (
-			not state and canChangePower and isWaiting
+		if (not can_change_power and is_waiting) or (
+			not state and can_change_power and is_waiting
 		):
 			self.logger.debug("not canChangePower and isWaiting -> do nothing")
 			return neighbor
 
-		if state and canChangePower and isWaiting:
+		if state and can_change_power and is_waiting:
 			# Calculate a new power but do not switch off (because waiting)
-			requestedPower = self.evalNewPower(equipment)
+			requested_power = self.eval_new_power(equipment)
 			assert (
-				requestedPower > 0
+				requested_power > 0
 			), "requestedPower should be > 0 because isWaiting is True"
 
-		elif state and canChangePower and not isWaiting:
+		elif state and can_change_power and not is_waiting:
 			# Change power and accept switching off
-			requestedPower = self.evalNewPower(equipment)
-			if requestedPower <= powerMin:
+			requested_power = self.eval_new_power(equipment)
+			if requested_power <= power_min:
 				# Deactivate the equipment
 				equipment.state = False
-				requestedPower = 0
+				requested_power = 0
 
-		elif not state and not isWaiting:
+		elif not state and not is_waiting:
 			# Turn on
 			equipment.state = not state
-			requestedPower = powerMin
+			requested_power = power_min
 
-		elif state and not isWaiting:
+		elif state and not is_waiting:
 			# Turn off
 			equipment.state = not state
-			requestedPower = 0
+			requested_power = 0
 
 		elif "requestedPower" not in locals():
 			self.logger.error("We should not be here. equipment=%s", equipment)
 			assert False, "Requested power was not calculated. This is not normal"
 
-		equipment.requestedPower = requestedPower
+		equipment.requested_power = requested_power
 
 		# self.logger.debug("      -- Swapping %s max power of %.2f. It changes to %s",
 		# 	equipment.name, equipment.requestedPower, equipment.state,)
 		return neighbor
 
 	@functools.lru_cache(maxsize=20000)
-	def geneticGetPower(self, fakeValue, index):
+	def genetic_get_power(self, fake_value, index):
 		"""
 		Retrieve the real value from the fakeValue
 		witch is a number between 0 and OptimizationAlgorithm.GENETIC_MODULO
 		"""
-		realValues = self._equipments[index].powerValues
-		l = len(realValues)
+		real_values = self._equipments[index].power_values
+		l = len(real_values)
 		if l<OptimizationAlgorithm.GENETIC_MODULO:
-			idx = fakeValue%l
+			idx = fake_value%l
 		else:
 			fact = l/OptimizationAlgorithm.GENETIC_MODULO
-			idx = round(fact*fakeValue)
+			idx = round(fact*fake_value)
 			if idx >= l:
 				idx = l-1
-		return realValues[idx]
+		return real_values[idx]
 
 	 # pip install scikit-opt
 	# Genetic algorythm (sko.GA) but with reference to all the context.
@@ -529,61 +530,61 @@ class OptimizationAlgorithm:
 		"""
 		@dataclass to manage parameters of Genetic Algorythms.
 		"""
-		customParam: str
+		custom_param: str
 
-		def __init__(self, customParam, func, ga:GA):
+		def __init__(self, custom_param, func, ga:GA):
 			super().__init__(
 				func, ga.n_dim,ga.size_pop,ga.max_iter,
 				ga.prob_mut,ga.lb,ga.ub,
 				ga.constraint_eq,ga.constraint_ueq,
 				ga.precision,ga.early_stop
 			)
-			self.customParam = customParam
-			def funcTransformed(x):
-				return np.array([func(self.customParam, tuple(y)) for y in x])
-			self.func = funcTransformed
+			self.custom_param = custom_param
+			def func_transformed(x):
+				return np.array([func(self.custom_param, tuple(y)) for y in x])
+			self.func = func_transformed
 
 	@staticmethod
-	def evalTarget3(customParam, x):
+	def eval_target3(custom_param, x):
 		"""
 		Function to optimize for geneticAlgorithm()
 		"""
 		# print("evalTarget3(", x,")")
-		devicesConsumption = 0
+		devices_consumption = 0
 		for i,v in enumerate(x):
-			devicesConsumption += customParam.geneticGetPower(v, i)
-		return customParam.evalTarget3CB(devicesConsumption)
+			devices_consumption += custom_param.genetic_get_power(v, i)
+		return custom_param.eval_target3_cb(devices_consumption)
 
 	@functools.lru_cache(maxsize=5000)
-	def evalTarget3CB(self, devicesConsumption):
+	def eval_target3_cb(self, devices_consumption):
 		"""
 		Call-back of function to optimize for geneticAlgorithm().
 		Used for cache because list parameters can't be cached.
 		"""
 		# Price if we use this consumption
-		basedConsumption = self._netConsumption-self._totalPowerOfInitialEquipments
-		newConsumption = basedConsumption+devicesConsumption
-		if newConsumption<0:
-			newPrice = newConsumption*self.prices.sell
+		based_consumption = self._net_consumption-self._total_power_of_initial_equipments
+		new_consumption = based_consumption+devices_consumption
+		if new_consumption<0:
+			new_price = new_consumption*self.prices.sell
 		else:
-			newPrice = newConsumption*self.prices.buy
+			new_price = new_consumption*self.prices.buy
 		# Price if we report consumption on night
-		elseConsumption = basedConsumption+self.solarProduction
-		if elseConsumption<0:
-			elsePrice = elseConsumption*self.prices.sell
+		else_consumption = based_consumption+self.solar_production
+		if else_consumption<0:
+			else_price = else_consumption*self.prices.sell
 		else:
-			elsePrice = elseConsumption*self.prices.offpeak
-		ratio = pow(newPrice-elsePrice, 2)
+			else_price = else_consumption*self.prices.offpeak
+		ratio = pow(new_price-else_price, 2)
 		self.logger.debug("evalTarget3(%s) : Consumption: %s;%s : prices: %s;%s : %s",
-				devicesConsumption,newConsumption,elseConsumption,newPrice,elsePrice,ratio)
+				devices_consumption,new_consumption,else_consumption,new_price,else_price,ratio)
 		return ratio
 
-	def geneticAlgorithm(self):
+	def genetic_algorithm(self):
 		"""
 		Use genetic algorythm to find the best solution
 		"""
 		ga0 = GA(
-			func=self.evalTarget3,
+			func=self.eval_target3,
 			n_dim=len(self._equipments),
 			size_pop=50,      # Population size
 			max_iter=200,     # Generations
@@ -591,16 +592,16 @@ class OptimizationAlgorithm:
 			lb=0, ub=OptimizationAlgorithm.GENETIC_MODULO, # Use modulo to adapt
 			precision=1,      # Treat variables as integers (0 or 1)
 		)
-		ga = self.ParamGA(customParam=self, func=self.evalTarget3, ga=ga0)
+		ga = self.ParamGA(custom_param=self, func=self.eval_target3, ga=ga0)
 		# print(f"Run Genetic Algorythm for {self._equipments}")
-		bestX, bestY = ga.run()
-		for i,v in enumerate(bestX):
-			self._equipments[i].requestedPower = self.geneticGetPower(v, i)
-		best = OptimizationAlgorithm.Solution(self._equipments, bestY)
+		best_x, best_y = ga.run()
+		for i,v in enumerate(best_x):
+			self._equipments[i].requested_power = self.genetic_get_power(v, i)
+		best = OptimizationAlgorithm.Solution(self._equipments, best_y)
 		# Clear caches to free memory
 		#  on next call class's attributes will be differents, so caches will be wrong.
 		# self.logger.debug("Caches : %s; %s;",
 		# 	self.evalTarget3CB.cache_info(), self.geneticGetPower.cache_info())
-		self.evalTarget3CB.cache_clear()
-		self.geneticGetPower.cache_clear()
+		self.eval_target3_cb.cache_clear()
+		self.genetic_get_power.cache_clear()
 		return best

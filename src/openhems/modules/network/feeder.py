@@ -28,7 +28,7 @@ class Feeder:
 	def __init__(self, value=None):
 		self.value = value
 
-	def getValue(self):
+	def get_value(self):
 		"""
 		Return Value. Ths is default implementation
 		"""
@@ -45,23 +45,23 @@ class SourceFeeder(Feeder):
 		super().__init__()
 		self.nameid = nameid
 		self.source = source
-		self.source.registerEntity(nameid, typename)
-		self.sourceId = -100 # For cache : Warning must be <0 : HomeStateUpdater start at 0
+		self.source.register_entity(nameid, typename)
+		self.source_id = -100 # For cache : Warning must be <0 : HomeStateUpdater start at 0
 
-	def getValue(self):
+	def get_value(self):
 		"""
 		getValue from the "source" if source.id has been updated.
 		"""
 		# Check if need to update SourceFeeder cache
-		sourceId = self.source.getCycleId()
-		if self.sourceId<sourceId:
+		source_id = self.source.get_cycle_id()
+		if self.source_id<source_id:
 			# Better to update sourceId before in case value is
 			# updated between the 2 next lines
-			self.sourceId = sourceId
-			self.value = self.source.getEntityValue(self.nameid)
+			self.source_id = source_id
+			self.value = self.source.get_entity_value(self.nameid)
 		return self.value
 
-	def getNameId(self):
+	def get_name_id(self):
 		"""
 		Getter, Used to switch on/off ( HomeAssistantAPI.switchOn() )
 		"""
@@ -75,9 +75,9 @@ class ConstFeeder(Feeder):
 	"""
 	This is for value wich are constant.
 	"""
-	def __init__(self, value, nameid=None, expectedType=None):
-		if expectedType is not None:
-			value = CastUtililty.toType(expectedType, value)
+	def __init__(self, value, nameid=None, expected_type=None):
+		if expected_type is not None:
+			value = CastUtililty.to_type(expected_type, value)
 		super().__init__(value)
 		if nameid is None:
 			nameid = str(value)
@@ -98,17 +98,17 @@ class RandomFeeder(Feeder):
 		self.max = maximum
 		if averageStep is None:
 			averageStep = (maximum - minimum)/10
-		self.avgStep = averageStep
-		self.lastRefreshId = self.source.getCycleId()-1
+		self.avg_step = averageStep
+		self.last_refresh_id = self.source.get_cycle_id()-1
 
-	def getValue(self):
+	def get_value(self):
 		"""
 		The return 'value' is a random value between a 'minimum' and 'maximum',
 		But each step is a gaussian step between the current value.
 		"""
-		if self.lastRefreshId < self.source.getCycleId():
+		if self.last_refresh_id < self.source.get_cycle_id():
 			self.value = min(max(
-					self.value + random.gauss(0, 2*self.avgStep),
+					self.value + random.gauss(0, 2*self.avg_step),
 				self.min), self.max)
 		return self.value
 	def __str__(self):
@@ -130,13 +130,13 @@ class RotationFeeder(Feeder):
 		self.values = valuesList
 		self.source = source
 
-	def getValue(self):
+	def get_value(self):
 		"""
 		The return 'value' rotate on a list of predefined 'values'.
 		On each OpenHEMS server loop, self.source.cylceId should increment,
 		 witch occure the change, 
 		"""
-		i = self.source.getCycleId() % self.len
+		i = self.source.get_cycle_id() % self.len
 		return self.values[i]
 	def __str__(self):
 		return "RotationFeeder("+str(self.values)+")"
@@ -147,7 +147,7 @@ class StateFeeder(ConstFeeder):
 	(Like a ConstFeeder that we can change)
 	"""
 
-	def setValue(self, value):
+	def set_value(self, value):
 		"""
 		Change the value to new one.
 		"""
@@ -161,22 +161,22 @@ class FakeSwitchFeeder(Feeder):
 	It can be usefull to simulate a cylcle or random but with predicaled values
 	 (Usefull for tests)
 	"""
-	def __init__(self, source:Feeder, isOn:Feeder, defaultValue=0):
+	def __init__(self, source:Feeder, is_on:Feeder, default_value=0):
 		super().__init__(source)
-		self.isOn = isOn
-		self.defaultValue = defaultValue
+		self.is_on = is_on
+		self.default_value = default_value
 
-	def getValue(self):
+	def get_value(self):
 		"""
 		The return 'value' rotate on a list of predefined 'values'.
 		On each OpenHEMS server loop, self.source.cycleId should increment,
 		 witch occure the change, 
 		"""
-		if self.isOn.getValue():
-			return self.value.getValue()
-		return self.defaultValue
+		if self.is_on.get_value():
+			return self.value.get_value()
+		return self.default_value
 	def __str__(self):
-		return f"FakeSwitchFeeder({self.defaultValue})"
+		return f"FakeSwitchFeeder({self.default_value})"
 
 class SumFeeder(Feeder):
 	"""
@@ -186,21 +186,20 @@ class SumFeeder(Feeder):
 		super().__init__(inputType.lower())
 		self._network = network
 
-	def getValue(self):
+	def get_value(self):
 		"""
 		The return 'value' rotate on a list of predefined 'values'.
 		On each OpenHEMS server loop, self.source.cycleId should increment,
 		 witch occure the change, 
 		"""
 		mysum = sum(
-			node.getCurrentPower()
-			for node in self._network.getAll(self.value))
+			node.get_current_power()
+			for node in self._network.get_all(self.value))
 		return mysum
 
 	def __str__(self):
 		return f"SumFeeder({self.value})"
 
-# pylint: disable=invalid-name
 
 class SolarFeeder(Feeder):
 	"""
@@ -217,13 +216,13 @@ class SolarFeeder(Feeder):
 		self._azimuth = azimuth
 		self._random = randomizeFactor
 
-	def getValue(self):
+	def get_value(self):
 		"""
 		The return 'value' rotate on a list of predefined 'values'.
 		On each OpenHEMS server loop, self.source.cycleId should increment,
 		 witch occure the change, 
 		"""
-		time = self._network.getTime()
+		time = self._network.get_time()
 		# utc_time = tz.localize(time).astimezone(pytz.utc)
 		lon, lat, alt = 48.435, -2.201, 100 # (Longitude, Latitude, Altitude)
 		times = pd.DatetimeIndex(

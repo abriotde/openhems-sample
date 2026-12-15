@@ -41,7 +41,7 @@ import emhass.command_line as em
 import emhass.utils as em_utils
 
 
-def runEmhass(result):
+def run_emhass(result):
 	"""
 	Since EMHASS 0.1x, many of its functions are coroutines (async def).
 	OpenHEMS is synchronous, so wait for the result if it is a coroutine
@@ -69,26 +69,26 @@ class Deferrable:
 	startTimestep = 0
 	endTimestep = 0
 	constant = False
-	startPenalty: float = 0.0
-	asSemiCont: bool = True
+	start_penalty: float = 0.0
+	as_semi_cont: bool = True
 
 	def __init__(self, power:float, duration:float, node=None):
 		self.power = power
 		self._duration = duration
 		self.node = node
 
-	def getDuration(self):
+	def get_duration(self):
 		"""
 		return: duration in seconds
 		"""
 		return self._duration
-	def getDurationInHours(self):
+	def get_duration_in_hours(self):
 		"""
 		Return duration in Emhass prevision granularity
 		"""
 		# TODO granularity can be less or more than hour...
 		return math.ceil(self._duration / 3600)
-	def setDuration(self, duration):
+	def set_duration(self, duration):
 		"""
 		param: duration: in seconds
 		"""
@@ -98,77 +98,77 @@ class EmhassAdapter:
 	"""
 	Class to use easily EMHASS on OpenHEMS.
 	"""
-	def __init__(self, configPath:Path, dataPath:Path,
-			rootPath:Path , associationsPath:Path = None):
+	def __init__(self, config_path:Path, data_path:Path,
+			root_path:Path , associations_path:Path = None):
 		self.logger = logging.getLogger(__name__)
-		if associationsPath is None:
-			associationsPath = rootPath / 'data/associations.csv'
-		if not os.path.exists(associationsPath):
-			self.logger.error("Can't find associations file on '%s'", associationsPath)
-			raise ConfigurationException(f"Can't find associations file on '{associationsPath}'")
+		if associations_path is None:
+			associations_path = root_path / 'data/associations.csv'
+		if not os.path.exists(associations_path):
+			self.logger.error("Can't find associations file on '%s'", associations_path)
+			raise ConfigurationException(f"Can't find associations file on '{associations_path}'")
 		self.logger.debug("EmhassAdapter(%s, %s, %s, %s)",
-			configPath, dataPath, rootPath , associationsPath)
+			config_path, data_path, root_path , associations_path)
 		# self.configPath = configPath
 		# self.dataPath = dataPath
-		self.rootPath = rootPath
+		self.root_path = root_path
 		# self.associationsPath = associationsPath
-		self._emhassConf = {
-			'config_path' : str(configPath / 'config_emhass.yaml'),
-			'data_path' : dataPath,
-			'root_path' : rootPath,
-			'associations_path' : associationsPath
+		self._emhass_conf = {
+			'config_path' : str(config_path / 'config_emhass.yaml'),
+			'data_path' : data_path,
+			'root_path' : root_path,
+			'associations_path' : associations_path
 		}
-		self._secretsPath = configPath / 'secrets_emhass.yaml'
+		self._secrets_path = config_path / 'secrets_emhass.yaml'
 		self.deferables = [] # List[Deferrable]
 		self._params = {}
-		self.initialyzeHEMASS()
+		self.initialyze_hemass()
 
-	def initialyzeHEMASS(self):
+	def initialyze_hemass(self):
 		"""
 		Initialyze HEMASS after defining paramters in __init__()
 		"""
 		# print("emhass_conf:",self._emhassConf)
-		configDefaultJson = self.rootPath / 'data/config_defaults.json'
-		emhassConfig = self._emhassConf['config_path']
+		config_default_json = self.root_path / 'data/config_defaults.json'
+		emhass_config = self._emhass_conf['config_path']
 		self.logger.info("Load config_default.json : %s, emhass_config.yaml : %s",
-			configDefaultJson, emhassConfig)
-		config = runEmhass(em_utils.build_config(self._emhassConf, self.logger,\
-			configDefaultJson, legacy_config_path=emhassConfig))
+			config_default_json, emhass_config)
+		config = run_emhass(em_utils.build_config(self._emhass_conf, self.logger,\
+			config_default_json, legacy_config_path=emhass_config))
 		# print("config:",config)
-		self.logger.info("Load emhass_secrets.yaml : %s", self._secretsPath)
-		paramsSecrets = {}
-		self._emhassConf, builtSecrets = runEmhass(em_utils.build_secrets(\
-			self._emhassConf, self.logger, secrets_path=str(self._secretsPath)))
-		paramsSecrets.update(builtSecrets)
-		self._params = runEmhass(
-			em_utils.build_params(self._emhassConf, paramsSecrets, config, self.logger))
+		self.logger.info("Load emhass_secrets.yaml : %s", self._secrets_path)
+		params_secrets = {}
+		self._emhass_conf, built_secrets = run_emhass(em_utils.build_secrets(\
+			self._emhass_conf, self.logger, secrets_path=str(self._secrets_path)))
+		params_secrets.update(built_secrets)
+		self._params = run_emhass(
+			em_utils.build_params(self._emhass_conf, params_secrets, config, self.logger))
 
-	def performOptim(self, actionName:str = "dayahead-optim", costfun:str = "profit"):
+	def perform_optim(self, action_name:str = "dayahead-optim", costfun:str = "profit"):
 		"""
 		:return:  # pandas.core.frame.DataFrame
 		"""
 		self.logger.debug("EmhassAdapter.performOptim(%s, %s) for %s",
-			actionName, costfun, str(self))
+			action_name, costfun, str(self))
 		# The deferrable loads are given as EMHASS runtime parameters : EMHASS then builds
 		# its model for them. (Changing them in optim_conf afterwards is too late.)
 		runtimeparams = json.dumps({
 			'number_of_deferrable_loads': len(self.deferables),
 			'nominal_power_of_deferrable_loads': [d.power for d in self.deferables],
 			'operating_hours_of_each_deferrable_load': [
-				d.getDurationInHours() for d in self.deferables],
+				d.get_duration_in_hours() for d in self.deferables],
 			'start_timesteps_of_each_deferrable_load': [d.startTimestep for d in self.deferables],
 			'end_timesteps_of_each_deferrable_load': [d.endTimestep for d in self.deferables],
 			'set_deferrable_load_single_constant': [d.constant for d in self.deferables],
-			'set_deferrable_startup_penalty': [d.startPenalty for d in self.deferables],
-			'treat_deferrable_load_as_semi_cont': [d.asSemiCont for d in self.deferables],
+			'set_deferrable_startup_penalty': [d.start_penalty for d in self.deferables],
+			'treat_deferrable_load_as_semi_cont': [d.as_semi_cont for d in self.deferables],
 		})
 		params = self._params if isinstance(self._params, str) else json.dumps(self._params)
 		# print("params:",params)
-		inputDataDict = runEmhass(em.set_input_data_dict(self._emhassConf, costfun,
-				params, runtimeparams, actionName, self.logger))
+		input_data_dict = run_emhass(em.set_input_data_dict(self._emhass_conf, costfun,
+				params, runtimeparams, action_name, self.logger))
 
-		assert not isinstance(inputDataDict, bool)
-		if isinstance(inputDataDict, bool):
+		assert not isinstance(input_data_dict, bool)
+		if isinstance(input_data_dict, bool):
 			return False
 
 		# 'list_hp_periods': {
@@ -176,11 +176,11 @@ class EmhassAdapter:
 		#    'period_hp_2': [{'start': '17:24'}, {'end': '20:24'}]
 		#  } 'load_cost_hp': 0.1907, 'load_cost_hc': 0.1419, 'prod_sell_price': 0.065
 
-		emhassData = runEmhass(em.dayahead_forecast_optim(inputDataDict, self.logger))
-		return emhassData
+		emhass_data = run_emhass(em.dayahead_forecast_optim(input_data_dict, self.logger))
+		return emhass_data
 
 	@staticmethod
-	def generateSecretConfig(configuration, emhassSecretsPath:Path):
+	def generate_secret_config(configuration, emhass_secrets_path:Path):
 		"""
 		Generate configurations files from OpenHEMS configuration.
 		Avoid to maintain multiple files with duplicated informations
@@ -194,9 +194,9 @@ class EmhassAdapter:
 		latitude = configuration.get("localization.latitude")
 		longitude = configuration.get("localization.longitude")
 		altitude = configuration.get("localization.altitude")
-		with emhassSecretsPath.open('w', encoding="utf-8") as emhassSecretsFile:
-			logger.info("Write EMHASS secret configuration on '%s'", emhassSecretsPath)
-			emhassSecretsFile.write(f"""
+		with emhass_secrets_path.open('w', encoding="utf-8") as emhass_secrets_file:
+			logger.info("Write EMHASS secret configuration on '%s'", emhass_secrets_path)
+			emhass_secrets_file.write(f"""
 # Auto-generated file by openhems.EmhassAdapter.generateSecretConfig()
 
 hass_url: {url}
@@ -208,39 +208,39 @@ Altitude: {altitude}
 """)
 
 	@staticmethod
-	def generateHomeAssistantTemplateConfig(network, templateYamlPath:Path):
+	def generate_home_assistant_template_config(network, template_yaml_path:Path):
 		"""
 		Return Home-Assistant template.yaml file
 		 fill according to openhems.yaml config.
 		"""
-		inout = ['(states("'+elem.currentPower.getNameId()+'") | float(0))'
-			for elem in network.getAll("inout")]
-		out = ['(states("'+elem.currentPower.getNameId()+'") | float(0))'
-			for elem in network.getAll("out")]
-		solarpanel = ['(states("'+elem.currentPower.getNameId()+'") | float(0))'
-			for elem in network.getAll("solarpanel")]
+		inout = ['(states("'+elem.current_power.get_name_id()+'") | float(0))'
+			for elem in network.get_all("inout")]
+		out = ['(states("'+elem.current_power.get_name_id()+'") | float(0))'
+			for elem in network.get_all("out")]
+		solarpanel = ['(states("'+elem.current_power.get_name_id()+'") | float(0))'
+			for elem in network.get_all("solarpanel")]
 		if len(inout)==0 or len(out)==0 or len(solarpanel)==0:
 			logger.error("Emhass optimization need %s configuration.",
 				"inout" if len(inout)==0 else
 				"out" if len(out)==0 else
 				"solarpanel" if len(solarpanel)==0 else "")
 			return False
-		varLoad = " + ".join(inout) + " - "+ " - ".join(out)
-		varPV = " + ".join(solarpanel)
-		with templateYamlPath.open('w', encoding="utf-8") as file:
-			logger.info("Write home-Assistant template configuration on '%s'", templateYamlPath)
+		var_load = " + ".join(inout) + " - "+ " - ".join(out)
+		var_pv = " + ".join(solarpanel)
+		with template_yaml_path.open('w', encoding="utf-8") as file:
+			logger.info("Write home-Assistant template configuration on '%s'", template_yaml_path)
 			file.write(f"""
 # Auto-generated file by openhems.EmhassAdapter.generateHomeAssistantTemplateConfig()
   - sensor:
     - unique_id: sensor.emhass_photovoltaic_power_produced
       name: "EMHASS - Photovoltaic power-produced"
-      state: '{{ {varPV} }}'
+      state: '{{ {var_pv} }}'
       unit_of_measurement: "Watt"
       device_class: energy
   - sensor:
     - unique_id: sensor.emhass_household_power_consumption
       name: "EMHASS - Household power consumption"
-      state: '{{ {varLoad} }}'
+      state: '{{ {var_load} }}'
       unit_of_measurement: "Watt"
       device_class: energy
 """)
@@ -248,48 +248,48 @@ Altitude: {altitude}
 		return False
 
 	@staticmethod
-	def getYamlList(elems, caller=None, indent="  "):
+	def get_yaml_list(elems, caller=None, indent="  "):
 		"""
 		Convert a Python list to a YAML one
 		"""
 		if caller is not None:
-			elems = [str(caller(elem).getValue()) for elem in elems]
+			elems = [str(caller(elem).get_value()) for elem in elems]
 		if len(elems)==0:
 			return ""
 		init = "\n"+indent+"- "
 		return init+(init.join(elems))
 
 	@staticmethod
-	def getYamlConfOffpeakHours(network):
+	def get_yaml_conf_offpeak_hours(network):
 		"""
 		Return YAML configuration for Emhass off-peak hours.
 		"""
 		datas = {}
 		# The peak-price/offpeak-price is approximative
 		# isn't exact because we can have many different price during the day.
-		for elem in network.getAll("publicpowergrid"):
-			contract = elem.getContract()
-			ranges = contract.getOffPeakHoursRanges()
-			peakPrice = contract.getPeakPrice()
-			listHpPeriods = ""
+		for elem in network.get_all("publicpowergrid"):
+			contract = elem.get_contract()
+			ranges = contract.get_off_peak_hours_ranges()
+			peak_price = contract.get_peak_price()
+			list_hp_periods = ""
 			i = 1
 			for r in ranges:
 				start = repr(r[0])
 				end = repr(r[1])
-				listHpPeriods += f"""\n  - period_hp_{i}:
+				list_hp_periods += f"""\n  - period_hp_{i}:
     - start: '{start}'
     - end: '{end}'
 """
 				i+=1
-			if listHpPeriods == "":
-				listHpPeriods = "[]"
-			datas["list_hp_periods"] = listHpPeriods
-			datas["load_cost_hp"] = peakPrice
-			datas["load_cost_hc"] = contract.getOffPeakPrice()
+			if list_hp_periods == "":
+				list_hp_periods = "[]"
+			datas["list_hp_periods"] = list_hp_periods
+			datas["load_cost_hp"] = peak_price
+			datas["load_cost_hc"] = contract.get_off_peak_price()
 		return datas
 
 	@staticmethod
-	def getYamlConfBattery(network):
+	def get_yaml_conf_battery(network):
 		"""
 		Extract usefull informations from openhems.yaml configuration
 		 for configuring EMHASS Battery fields
@@ -297,150 +297,151 @@ Altitude: {altitude}
 		"""
 		datas = {}
 		# Feel battery fields
-		maxPowerOut = 0
-		maxPowerIn = 0
-		efficiencyIn = 0
-		efficiencyOut = 0
+		max_power_out = 0
+		max_power_in = 0
+		efficiency_in = 0
+		efficiency_out = 0
 		capacity = 0
-		lowLevel = 0
-		highLevel = 0
-		targetLevel = 0
-		for elem in network.getAll("battery"):
-			maxPowerOut += elem.getMaxPower()
-			maxPowerIn += elem.getMinPower()
+		low_level = 0
+		high_level = 0
+		target_level = 0
+		for elem in network.get_all("battery"):
+			max_power_out += elem.get_max_power()
+			max_power_in += elem.get_min_power()
 			capa += elem.capacity
-			efficiencyIn += elem.efficiencyIn * capa
-			efficiencyOut += elem.efficiencyOut * capa
+			efficiency_in += elem.efficiency_in * capa
+			efficiency_out += elem.efficiency_out * capa
 			capacity += capa
-			lowLevel += elem.lowLevel * capa
-			highLevel += elem.highLevel * capa
-			targetLevel += elem.targetLevel * capa
-		datas['set_use_battery'] = maxPowerOut>0 and capacity>0
+			low_level += elem.low_level * capa
+			high_level += elem.high_level * capa
+			target_level += elem.target_level * capa
+		datas['set_use_battery'] = max_power_out>0 and capacity>0
 		if capacity>0:
-			datas['Pd_max'] = maxPowerOut
-			datas['Pc_max'] = maxPowerIn
-			datas['eta_disch'] = efficiencyIn / capacity
-			datas['eta_ch'] = efficiencyOut / capacity
+			datas['Pd_max'] = max_power_out
+			datas['Pc_max'] = max_power_in
+			datas['eta_disch'] = efficiency_in / capacity
+			datas['eta_ch'] = efficiency_out / capacity
 			datas['Enom'] = capacity
-			datas['SOCmin'] = lowLevel / capacity
-			datas['SOCmax'] = highLevel / capacity
-			datas['SOCtarget'] = targetLevel / capacity
+			datas['SOCmin'] = low_level / capacity
+			datas['SOCmax'] = high_level / capacity
+			datas['SOCtarget'] = target_level / capacity
 		return datas
 
 	@staticmethod
-	def getEmhassDatas(configurationEmhass, network, useTemplateVar=False):
+	def get_emhass_datas(configuration_emhass, network, use_template_var=False):
 		"""
 		Extract usefull informations from openhems.yaml configuration
 		 for configuring EMHASS
 		Return: Dict of varname=>String to felle configuration file.
 		"""
-		datas = configurationEmhass
+		datas = configuration_emhass
 		# P_from_grid_max / P_to_grid_max
-		datas['P_from_grid_max'] = network.getMaxPowerProduction("publicpowergrid")
-		datas['P_to_grid_max'] = network.getMinPower("publicpowergrid")
-		elems = network.getAll("inout")
-		zeroRelacementVars = [
+		datas['P_from_grid_max'] = network.get_max_power_production("publicpowergrid")
+		datas['P_to_grid_max'] = network.get_min_power("publicpowergrid")
+		elems = network.get_all("inout")
+		zero_relacement_vars = [
 			'sensor.emhass_photovoltaic_power_produced',
 			'sensor.emhass_household_power_consumption'
-		] + [elem.getFeeder("currentPower").getNameId() for elem in elems]
-		datas['var_replace_zero'] = EmhassAdapter.getYamlList(zeroRelacementVars)
-		elems = network.getAll("solarpanel")
-		interpretVars = [
+		] + [elem.get_feeder("currentPower").get_name_id() for elem in elems]
+		datas['var_replace_zero'] = EmhassAdapter.get_yaml_list(zero_relacement_vars)
+		elems = network.get_all("solarpanel")
+		interpret_vars = [
 			'sensor.emhass_photovoltaic_power_produced'
-		] + [elem.getFeeder("currentPower").getNameId() for elem in elems]
-		datas['var_interp'] = EmhassAdapter.getYamlList(interpretVars)
+		] + [elem.get_feeder("currentPower").get_name_id() for elem in elems]
+		datas['var_interp'] = EmhassAdapter.get_yaml_list(interpret_vars)
 
 		# Feel solarpanel fields
-		elems = network.getAll("solarpanel")
-		datas['module_model'] = EmhassAdapter.getYamlList(elems, lambda x:
-			x.moduleModel)
-		datas['inverter_model'] = EmhassAdapter.getYamlList(elems, lambda x:
-			x.inverterModel)
-		datas['surface_tilt'] = EmhassAdapter.getYamlList(elems, lambda x:
+		elems = network.get_all("solarpanel")
+		datas['module_model'] = EmhassAdapter.get_yaml_list(elems, lambda x:
+			x.module_model)
+		datas['inverter_model'] = EmhassAdapter.get_yaml_list(elems, lambda x:
+			x.inverter_model)
+		datas['surface_tilt'] = EmhassAdapter.get_yaml_list(elems, lambda x:
 			x.tilt)
-		datas['surface_azimuth'] = EmhassAdapter.getYamlList(elems, lambda x:
+		datas['surface_azimuth'] = EmhassAdapter.get_yaml_list(elems, lambda x:
 			x.azimuth)
-		datas['modules_per_string'] = EmhassAdapter.getYamlList(elems, lambda x:
-			x.modulesPerString)
-		datas['strings_per_inverter'] = EmhassAdapter.getYamlList(elems, lambda x:
-			x.stringsPerInverter)
-		if useTemplateVar:
-			varPV = "sensor.emhass_photovoltaic_power_produced"
-			varLoad = "sensor.emhass_household_power_consumption"
+		datas['modules_per_string'] = EmhassAdapter.get_yaml_list(elems, lambda x:
+			x.modules_per_string)
+		datas['strings_per_inverter'] = EmhassAdapter.get_yaml_list(elems, lambda x:
+			x.strings_per_inverter)
+		if use_template_var:
+			var_pv = "sensor.emhass_photovoltaic_power_produced"
+			var_load = "sensor.emhass_household_power_consumption"
 		else:
-			for elem in network.getAll("solarpanel"):
-				varPV = elem.getFeeder("currentPower").getNameId()
-			for elem in network.getAll("inout"):
-				varLoad = elem.getFeeder("currentPower").getNameId()
-		datas['emhass_photovoltaic_power_produced'] =varPV
-		datas['emhass_household_power_consumption'] =varLoad
+			for elem in network.get_all("solarpanel"):
+				var_pv = elem.get_feeder("currentPower").get_name_id()
+			for elem in network.get_all("inout"):
+				var_load = elem.get_feeder("currentPower").get_name_id()
+		datas['emhass_photovoltaic_power_produced'] =var_pv
+		datas['emhass_household_power_consumption'] =var_load
 
 		datas = datas \
-			|EmhassAdapter.getYamlConfBattery(network) \
-			|EmhassAdapter.getYamlConfOffpeakHours(network)
+			|EmhassAdapter.get_yaml_conf_battery(network) \
+			|EmhassAdapter.get_yaml_conf_offpeak_hours(network)
 		# print("Datas:",datas)
 		return datas
 
 	@staticmethod
-	def generateYamlConfig(configurationEmhass, network, emhassConfigPath:Path, useTemplateVar=False):
+	def generate_yaml_config(configuration_emhass, network, emhass_config_path:Path,
+			use_template_var=False):
 		"""
 		Generate Emhass YAML config file : config_emhass.yaml from openhems.yaml
 		"""
-		templateDirPath = str(Path(__file__).parents[0] / "data/")
-		templateName = "config_emhass.jinja2.yaml"
-		environment = Environment(loader=FileSystemLoader(templateDirPath))
-		datas = EmhassAdapter.getEmhassDatas(configurationEmhass, network, useTemplateVar)
+		template_dir_path = str(Path(__file__).parents[0] / "data/")
+		template_name = "config_emhass.jinja2.yaml"
+		environment = Environment(loader=FileSystemLoader(template_dir_path))
+		datas = EmhassAdapter.get_emhass_datas(configuration_emhass, network, use_template_var)
 		try:
-			template = environment.get_template(templateName)
+			template = environment.get_template(template_name)
 			content = template.render(
 				datas,
 				max_score=100,
 				test_name="toto"
 			)
-			with emhassConfigPath.open('w', encoding="utf-8") as emhassFile:
-				logger.info("Write EMHASS configuration on '%s'", emhassConfigPath)
-				emhassFile.write("# Auto-generated file by openhems.EmhassAdapter.generateYamlConfig()")
-				emhassFile.write(content)
+			with emhass_config_path.open('w', encoding="utf-8") as emhass_file:
+				logger.info("Write EMHASS configuration on '%s'", emhass_config_path)
+				emhass_file.write("# Auto-generated file by openhems.EmhassAdapter.generateYamlConfig()")
+				emhass_file.write(content)
 				return True
 		except jinja2.exceptions.TemplateNotFound:
 			logger.error(
 				"Fail write EMHASS configuration on '%s : TemplateNotFound(%s/%s)",
-				emhassConfigPath, templateDirPath, templateName
+				emhass_config_path, template_dir_path, template_name
 			)
 		return False
 
 	@staticmethod
-	def createFromOpenHEMS(configurationGlobal=None, configurationEmhass:dict=None, network=None):
+	def create_from_open_hems(configuration_global=None, configuration_emhass:dict=None, network=None):
 		"""
 		Create EmhassAdapter with parameters for standard OpenHEMS installations
 		"""
 		# Do not log configurationGlobal: it contains the Home-Assistant token.
-		logger.debug("createFromOpenHEMS(%s)", configurationEmhass)
-		dataPath = Path("/tmp/emhass_data")
-		if not os.path.exists(dataPath):
-			os.mkdir(dataPath)
-		if configurationGlobal is not None:
-			EmhassAdapter.generateSecretConfig(
-				configurationGlobal,
-				dataPath / "secrets_emhass.yaml"
+		logger.debug("createFromOpenHEMS(%s)", configuration_emhass)
+		data_path = Path("/tmp/emhass_data")
+		if not os.path.exists(data_path):
+			os.mkdir(data_path)
+		if configuration_global is not None:
+			EmhassAdapter.generate_secret_config(
+				configuration_global,
+				data_path / "secrets_emhass.yaml"
 			)
 		else:
 			logger.warning(
 				"Can't generate EMHASS secrets due to missing configuration params."
 			)
-		if configurationEmhass is not None:
+		if configuration_emhass is not None:
 			if network is not None:
-				useTemplateVar=False # It would be better set to True
+				use_template_var=False # It would be better set to True
 				# but need to update Home-Assistant configurations... too complex.
-				if useTemplateVar:
-					EmhassAdapter.generateHomeAssistantTemplateConfig(
+				if use_template_var:
+					EmhassAdapter.generate_home_assistant_template_config(
 						network,
-						dataPath / "template.yaml"
+						data_path / "template.yaml"
 					)
-				EmhassAdapter.generateYamlConfig(
-					configurationEmhass, network,
-					dataPath / "config_emhass.yaml",
-					useTemplateVar=useTemplateVar
+				EmhassAdapter.generate_yaml_config(
+					configuration_emhass, network,
+					data_path / "config_emhass.yaml",
+					use_template_var=use_template_var
 				)
 			else:
 				logger.warning(
@@ -450,15 +451,15 @@ Altitude: {altitude}
 			logger.warning(
 				"Can't generate EMHASS secrets due to missing EMHASS configuration params."
 			)
-		rootPath = PATH_EMHASS / "emhass"
-		return EmhassAdapter(dataPath, dataPath, rootPath)
+		root_path = PATH_EMHASS / "emhass"
+		return EmhassAdapter(data_path, data_path, root_path)
 
 	@staticmethod
-	def createForDocker():
+	def create_for_docker():
 		"""
 		Create EmhassAdapter with parameters
 		 for standard Docker installation (davidusb/emhass-docker-standalone)
 		"""
-		rootPath = Path("/app")
-		dataPath = rootPath / "data"
-		return EmhassAdapter(rootPath, dataPath, rootPath)
+		root_path = Path("/app")
+		data_path = root_path / "data"
+		return EmhassAdapter(root_path, data_path, root_path)

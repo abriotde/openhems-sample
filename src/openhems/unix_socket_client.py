@@ -14,7 +14,7 @@ sys.path.append(os.path.dirname(__file__))
 # from openhems.modules.web.web_streamlit import get_logger
 from openhems.unix_socket_action import UnixSocketAction, SOCKET_PATH
 
-# pylint: disable=invalid-name, bad-indentation
+# pylint: disable=bad-indentation
 
 class UnixSocketClient:
     """
@@ -75,6 +75,13 @@ class UnixSocketClient:
         if not resp:
             return "Fail update schedule: no response from server"
         return resp.get("status") == "ok" or resp.get("error")
+
+    def get_timeline(self, hours_back=24):
+        """
+        For the client, to ask when devices were on (past) and are planned to be (future).
+        :return: list of {device, start, end, kind('past'|'plan'), source, reason}
+        """
+        return self.send_request(UnixSocketAction.GET_TIMELINE, {"hours_back": hours_back})
 
     def list_components(self):
         """

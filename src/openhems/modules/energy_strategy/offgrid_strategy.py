@@ -13,19 +13,19 @@ class OffGridStrategy(SolarBasedStrategy):
 	Case off-grid: minimize battery solicitation
 	"""
 
-	def __init__(self, strategyId:str, network: Network, geoposition: GeoPosition, config):
-		super().__init__(strategyId, network, geoposition)
+	def __init__(self, strategy_id:str, network: Network, geoposition: GeoPosition, config):
+		super().__init__(strategy_id, network, geoposition)
 		self.logger = logging.getLogger(__name__)
 		self.logger.info("OffGridStrategy()")
 		self.network = network
-		self.maxBatteryLevel = config.get("maxBattery", 95)
-		self.hightBatteryLevel = config.get("hightBattery", 80)
-		self.lowBatteryLevel = config.get("lowBattery", 20)
-		self.minBatteryLevel = config.get("minBattery", 5)
+		self.max_battery_level = config.get("maxBattery", 95)
+		self.hight_battery_level = config.get("hightBattery", 80)
+		self.low_battery_level = config.get("lowBattery", 20)
+		self.min_battery_level = config.get("minBattery", 5)
 
-	def updateNetwork(self, cycleDuration:int, now=None):
+	def update_network(self, cycle_duration:int, now=None):
 		del now
 		# batteryLevel = self.network.getBatteryLevel()
 		# solarProduction = self.network.getSolarProduction()
 		# TODO
-		return cycleDuration
+		return cycle_duration

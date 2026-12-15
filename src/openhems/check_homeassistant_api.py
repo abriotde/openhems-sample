@@ -11,13 +11,13 @@ import json
 from requests import get
 import yaml
 
-yamlConfig = Path(__file__).parents[2] / "config/openhems.secret.yaml"
+yaml_config = Path(__file__).parents[2] / "config/openhems.secret.yaml"
 
-with yamlConfig.open('r', encoding="utf-8") as file:
-	print("Load YAML configuration from ", yamlConfig)
-	dictConfig = yaml.load(file, Loader=yaml.FullLoader)
-	long_lived_token = dictConfig['api']['long_lived_token']
-	url = dictConfig['api']['url']+"/states"
+with yaml_config.open('r', encoding="utf-8") as file:
+	print("Load YAML configuration from ", yaml_config)
+	dict_config = yaml.load(file, Loader=yaml.FullLoader)
+	long_lived_token = dict_config['api']['long_lived_token']
+	url = dict_config['api']['url']+"/states"
 	headers = {
 		"Authorization": "Bearer "+long_lived_token,
 		"content-type": "application/json",

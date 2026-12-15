@@ -4,14 +4,14 @@ Utility to overpass that json.dumps do not use __json__() by default.
 
 # import JSONEncoder
 
-# pylint: disable=invalid-name, bad-indentation # Until full migration to snake_case
+# pylint: disable=bad-indentation
 
 # Patch for jsonEncoder
-# pylint: disable=unused-argument
 def wrapped_default(self, obj):
     """
     Patch for jsonEncoder
     """
+    del self
     return getattr(obj.__class__, "__json__", wrapped_default.default)(obj) #pylint: disable=no-member
 
 # wrapped_default.default = JSONEncoder().default
