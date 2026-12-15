@@ -25,27 +25,27 @@ class SobryContract(FlexibleContract):
 
 	def __str__(self):
 		return (f"SobryContract(coefficient={self.coefficient}, supplement={self.supplement}, "
-			f"defaultPrice={self.defaultPrice}, sellPrice={self.sellPrice}, "
-			f"offpeakHours={self.offpeakHours}, maxOffpeakPrice={self.maxOffpeakPrice})")
+			f"defaultPrice={self.default_price}, sellPrice={self.sell_price}, "
+			f"offpeakHours={self.offpeak_hours}, maxOffpeakPrice={self.max_offpeak_price})")
 
 	@staticmethod
-	def fromdict(dictConf, configuration):
+	def fromdict(dict_conf, configuration):
 		"""
 		Parse a configuration dict to create a SobryContract
 		"""
-		keys = (dictConf, configuration, "sobry")
+		keys = (dict_conf, configuration, "sobry")
 		return SobryContract(
 			coefficient=FlexibleContract.get("coefficient", keys, "float"),
 			supplement=FlexibleContract.get("supplement", keys, "float"),
 			zone=FlexibleContract.get("zone", keys, "str"),
-			**FlexibleContract.extractFlexibleFromDict(dictConf, configuration, "sobry")
+			**FlexibleContract.extract_flexible_from_dict(dict_conf, configuration, "sobry")
 		)
 
-	def _toPrice(self, spot):
+	def _to_price(self, spot):
 		return spot * self.coefficient + self.supplement
 
-	def getSlots(self, day, now=None):
+	def get_slots(self, day, now=None):
 		"""
 		Return: EPEX Spot slots of the day, with price of the contract (EUR/kWh).
 		"""
-		return [(start, self._toPrice(spot)) for start, spot in self.api.getDay(day, now)]
+		return [(start, self._to_price(spot)) for start, spot in self.api.get_day(day, now)]

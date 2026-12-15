@@ -28,39 +28,38 @@ class OpenHEMSServer:
 	 and take right deccisions to optimize consumption
 	"""
 
-	def __init__(self, mylogger, network, serverConf:ConfigurationManager, allowSleep=False) -> None:
+	def __init__(self, mylogger, network, server_conf:ConfigurationManager, allow_sleep=False) -> None:
 		self.logger = mylogger
 		self.network = network
 		self.network.server = self
-		self._loopDelay = serverConf.get("server.loopDelay")
+		self._loop_delay = server_conf.get("server.loopDelay")
 		self.strategies = []
-		self._cycleId = -1 # used for cache (if loopNb didn't move, get from cache)
-		self._allowSleep = allowSleep
+		self._cycle_id = -1 # used for cache (if loopNb didn't move, get from cache)
+		self._allow_sleep = allow_sleep
 		self._now = None # Current timestamp: Can be fake on simulation/tests mode.
 		self._source = "openhems" # Who is acting: strategy id, "overload", "constraint"... (History)
 		# "Nodes" to call decrementTime() to manage their time/constraints
-		self.warningMessages = []
-		self._decrementTimeCallbacks = {}
-		# pylint: disable=invalid-name
-		self._db_server = OpenHEMSDBServer(network, mylogger, serverConf)
-		self._initDecrementTimeCallbacks()
-		self._initStrategies(mylogger, serverConf)
+		self.warning_messages = []
+		self._decrement_time_callbacks = {}
+		self._db_server = OpenHEMSDBServer(network, mylogger, server_conf)
+		self._init_decrement_time_callbacks()
+		self._init_strategies(mylogger, server_conf)
 		# First strategies of the configuration have precedence when sources disagree.
-		self.network.arbiter.setPrecedence([strategy.strategyId for strategy in self.strategies])
+		self.network.arbiter.set_precedence([strategy.strategy_id for strategy in self.strategies])
 
-	def setSource(self, source):
+	def set_source(self, source):
 		"""
 		Set who is acting now (The arbiter does it while it executes a request).
 		"""
 		self._source = source
 
-	def getSource(self):
+	def get_source(self):
 		"""
 		Return who is acting now (strategy id, 'overload'...). Recorded with switching decisions.
 		"""
 		return self._source
 
-	def getBDServer(self):
+	def get_bd_server(self):
 		"""
 		Get DB server to get/update DB on precise cases.
 		"""
@@ -68,40 +67,40 @@ class OpenHEMSServer:
 
 
 
-	def _initStrategies(self, mylogger, serverConf):
+	def _init_strategies(self, mylogger, server_conf):
 		"""
 		Initialize the strategies.
 		"""
-		for strategyParams in serverConf.get("server.strategies"):
-			strategy = strategyParams.get("class", "").lower()
-			strategyId = strategyParams.get("id", strategy)
-			throwErr = None
+		for strategy_params in server_conf.get("server.strategies"):
+			strategy = strategy_params.get("class", "").lower()
+			strategy_id = strategy_params.get("id", strategy)
+			throw_err = None
 			try:
 				if strategy=="offpeak":
-					self.strategies.append(OffPeakStrategy(mylogger, self.network, strategyId))
+					self.strategies.append(OffPeakStrategy(mylogger, self.network, strategy_id))
 				elif strategy=="switchoff":
-					offhoursrange = strategyParams.get('offhours', "[22h-6h]")
-					condition = strategyParams.get('condition', True)
-					reverse = CastUtililty.toTypeBool(strategyParams.get('reverse', False))
-					strategyObj = SwitchoffStrategy(mylogger, self.network, strategyId,
+					offhoursrange = strategy_params.get('offhours', "[22h-6h]")
+					condition = strategy_params.get('condition', True)
+					reverse = CastUtililty.to_type_bool(strategy_params.get('reverse', False))
+					strategy_obj = SwitchoffStrategy(mylogger, self.network, strategy_id,
 									offhoursrange, reverse=reverse, condition=condition)
-					self.strategies.append(strategyObj)
+					self.strategies.append(strategy_obj)
 				elif strategy=="emhass":
 					# pylint: disable=import-outside-toplevel
 					# Avoid to import EmhassStrategy and all it's dependances when no needs.
 					from openhems.modules.energy_strategy.emhass_strategy import EmhassStrategy
 					self.strategies.append(
-						EmhassStrategy(mylogger, self.network, serverConf, strategyParams,
-						strategyId=strategyId))
+						EmhassStrategy(mylogger, self.network, server_conf, strategy_params,
+						strategy_id=strategy_id))
 				elif strategy=="planner":
 					self.strategies.append(
-						PlannerStrategy(mylogger, self.network, serverConf, strategyParams,
-						strategyId=strategyId))
+						PlannerStrategy(mylogger, self.network, server_conf, strategy_params,
+						strategy_id=strategy_id))
 				elif strategy=="annealing":
 					self.strategies.append(
 							SimulatedAnnealingStrategy(
-								mylogger, self.network, serverConf, strategyParams,
-								strategyId=strategyId)
+								mylogger, self.network, server_conf, strategy_params,
+								strategy_id=strategy_id)
 					)
 				elif strategy in ["nosell", "nobuy", "ratiosellbuy"]:
 					# Do not import SolarNoSellStrategy if not needed to avoid 'astral' depenency if not needed.
@@ -109,62 +108,62 @@ class OpenHEMSServer:
 					from openhems.modules.energy_strategy.solarnosell_strategy import SolarNoSellStrategy
 					self.strategies.append(
 							SolarNoSellStrategy(
-								mylogger, self.network, serverConf, strategyParams,
-								strategyId=strategyId)
+								mylogger, self.network, server_conf, strategy_params,
+								strategy_id=strategy_id)
 					)
 				else:
 					msg = f"OpenHEMSServer() : Unknown strategy '{strategy}'"
 					self.logger.critical(msg)
-					throwErr = msg
+					throw_err = msg
 			except (ConfigurationException, CastException) as e:
-				msg = f"Error initializing strategy '{strategyId}': {e.message}"
-				throwErr = msg
-			if throwErr is not None:
-				self.logger.error(throwErr)
-				self.warningMessages.append(throwErr)
+				msg = f"Error initializing strategy '{strategy_id}': {e.message}"
+				throw_err = msg
+			if throw_err is not None:
+				self.logger.error(throw_err)
+				self.warning_messages.append(throw_err)
 
-	def getWarningMessages(self):
+	def get_warning_messages(self):
 		"""
 		Return warning messages to display on dashboard.
 		"""
-		return self.warningMessages + self.network.getWarningMessages()
+		return self.warning_messages + self.network.get_warning_messages()
 
-	def _initDecrementTimeCallbacks(self):
+	def _init_decrement_time_callbacks(self):
 		"""
 		Initialize the decrement time callbacks with node we can't initialize before.
 		"""
-		for node in self.network.getAll("switch"):
+		for node in self.network.get_all("switch"):
 			if isinstance(node, FeedbackSwitch):
 				# We need to always check min/max sensor value
-				self.registerDecrementTime(node)
-			constraints = node.getConstraints()
+				self.register_decrement_time(node)
+			constraints = node.get_constraints()
 			if constraints is not None:
 				# We need to always check specific contraints like min/maxPower, maxDurationOn/Off
-				self.registerDecrementTime(constraints)
+				self.register_decrement_time(constraints)
 
 
-	def getSchedule(self):
+	def get_schedule(self):
 		"""
 		Return scheduled planning.
 		"""
 		schedule = {}
 		for strategy in self.strategies:
-			nodes = strategy.getSchedulableNodes()
+			nodes = strategy.get_schedulable_nodes()
 			for node in nodes:
 				myid = node.id
-				sc = node.getSchedule()
+				sc = node.get_schedule()
 				if sc is not None:
 					schedule[myid] = sc
 		return schedule
 
-	def _pastTimeline(self, now, hoursBack):
+	def _past_timeline(self, now, hours_back):
 		"""
 		Periods when devices were on, from the recorded switch events.
 		"""
 		repository = self._db_server.getRepository()
 		if repository is None:
 			return []
-		start = now - datetime.timedelta(hours=hoursBack)
+		start = now - datetime.timedelta(hours=hours_back)
 		opened = {} # device => on event
 		periods = []
 		for event in repository.get_events(start=start, end=now):
@@ -181,7 +180,7 @@ class OpenHEMSServer:
 			"kind": "past", "source": source or "", "reason": reason or ""}
 			for device, begin, end, source, reason in periods]
 
-	def _planTimeline(self, now):
+	def _plan_timeline(self, now):
 		"""
 		Periods when strategies plan to run devices
 		 (Strategies which don't plan, return nothing).
@@ -189,70 +188,70 @@ class OpenHEMSServer:
 		timeline = []
 		for strategy in self.strategies:
 			try:
-				periods = strategy.getPlannedPeriods(now)
+				periods = strategy.get_planned_periods(now)
 			except Exception as e: # pylint: disable=broad-exception-caught
 				self.logger.error("Fail to get planned periods of '%s' : %s",
-					strategy.strategyId, e)
+					strategy.strategy_id, e)
 				continue
-			for nodeId, begin, end in periods:
-				timeline.append({"device": nodeId, "start": begin.isoformat(),
+			for node_id, begin, end in periods:
+				timeline.append({"device": node_id, "start": begin.isoformat(),
 					"end": end.isoformat(), "kind": "plan",
-					"source": strategy.strategyId, "reason": ""})
+					"source": strategy.strategy_id, "reason": ""})
 		return timeline
 
-	def getTimeline(self, hoursBack=24):
+	def get_timeline(self, hours_back=24):
 		"""
 		Return the past (switch events) and futur (plans) periods of devices activity,
 		 for the web timeline. Never raise.
 		"""
-		now = self.getTime()
+		now = self.get_time()
 		try:
-			return self._pastTimeline(now, hoursBack) + self._planTimeline(now)
+			return self._past_timeline(now, hours_back) + self._plan_timeline(now)
 		except Exception as e: # pylint: disable=broad-exception-caught
 			self.logger.error("Fail to build timeline : %s", e)
 			return []
 
-	def registerDecrementTime(self, node, register:bool=True):
+	def register_decrement_time(self, node, register:bool=True):
 		"""
 		Register a node witch will decrement time.
 		"""
 		if register:
 			self.logger.debug("Register decrement time for node '%s'", node)
-			self._decrementTimeCallbacks[id(node)] = node
+			self._decrement_time_callbacks[id(node)] = node
 		else:
 			self.logger.debug("Unregister decrement time for node '%s'", node)
-			self._decrementTimeCallbacks.pop(id(node))
+			self._decrement_time_callbacks.pop(id(node))
 
-	def getNetwork(self):
+	def get_network(self):
 		"""
 		Return network.
 		"""
 		return self.network
 
-	def getTime(self):
+	def get_time(self):
 		"""
 		Return current time
 		"""
 		if self._now:
 			return self._now
 		# Case FakeNetwork.
-		return self.network.getTime()
+		return self.network.get_time()
 
-	def getCycleId(self):
+	def get_cycle_id(self):
 		"""
 		Return cycle id.
 		"""
-		return self._cycleId
+		return self._cycle_id
 
-	def decrementTime(self, duration):
+	def decrement_time(self, duration):
 		"""
 		Decrement time from all objects neither the type (Thanks Python ;) )
 		"""
 		self.logger.debug("decrementTime(%s)", duration)
-		for node in list(self._decrementTimeCallbacks.values()):
+		for node in list(self._decrement_time_callbacks.values()):
 			self.logger.debug(" - for '%s'", node)
 			try:
-				node.decrementTime(duration)
+				node.decrement_time(duration)
 			except ConstraintsException as e:
 				self.logger.error("Constraint error : %s", e.message)
 				if self.logger.isEnabledFor(logging.DEBUG):
@@ -266,7 +265,7 @@ class OpenHEMSServer:
 		For safety, Avoid over-load, check margin power.
 		If margin power is used, we switch off devices (see Arbiter.checkOverload())
 		"""
-		return self.network.arbiter.checkOverload()
+		return self.network.arbiter.check_overload()
 
 
 	def loop(self, now=None):
@@ -277,44 +276,44 @@ class OpenHEMSServer:
 		if now is None:
 			now = datetime.datetime.now()
 		if self._now is None:
-			loopDelay = 0
+			loop_delay = 0
 		else:
-			loopDelay = now - self._now
-			loopDelay = loopDelay.total_seconds()
-		self._cycleId += 1
+			loop_delay = now - self._now
+			loop_delay = loop_delay.total_seconds()
+		self._cycle_id += 1
 		self._now = now
 		# self.logger.debug("OpenHEMSServer.loop(%s)", now)
 		self._source = "openhems"
-		self.network.updateStates()
+		self.network.update_states()
 		self._source = "overload"
 		self.check()
 		self._source = "constraint"
-		self.decrementTime(loopDelay)
+		self.decrement_time(loop_delay)
 		time2wait = 86400
 		for strategy in self.strategies:
-			self._source = strategy.strategyId
-			t = strategy.updateNetwork(loopDelay, now)
+			self._source = strategy.strategy_id
+			t = strategy.update_network(loop_delay, now)
 			time2wait = min(t, time2wait)
 		# Strategies only asked : the arbiter decides what is done.
 		self._source = "arbiter"
 		self.network.arbiter.apply()
 		self._source = "openhems"
 		self._db_server.loop(now)
-		if self._allowSleep and time2wait > 0:
+		if self._allow_sleep and time2wait > 0:
 			self.logger.info("Loop sleep(%d min)", round(time2wait/60))
 			time.sleep(time2wait)
 
 	# pylint: disable=too-many-branches
-	def run(self, loopDelay=0):
+	def run(self, loop_delay=0):
 		"""
 		Run an infinite loop
 		 where each loop shouldn't last more than loopDelay
 		 and will never last less than loopDelay
 		If loop delay=0, we consider that we never sleep (For test or reactivity).
 		"""
-		if loopDelay==0:
-			loopDelay = self._loopDelay
-		nextloop = time.time() + loopDelay
+		if loop_delay==0:
+			loop_delay = self._loop_delay
+		nextloop = time.time() + loop_delay
 		while True:
 			# pylint: disable=broad-exception-caught, too-many-branches
 			# self.network.notify("OpenHEMS is running")
@@ -350,4 +349,4 @@ class OpenHEMSServer:
 			elif t>nextloop:
 				self.logger.warning("OpenHomeEnergyManagement::run() "
 					": missing time for loop : %d seconds", (nextloop-t))
-			nextloop = t + loopDelay
+			nextloop = t + loop_delay

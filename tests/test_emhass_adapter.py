@@ -76,7 +76,7 @@ class TestEmhassAdapter(utils.TestStrategy):
         Eval if data from emhass.performOptim() are correct according to deferables
         """
         emhass.deferables = deferables
-        data = emhass.performOptim()
+        data = emhass.perform_optim()
         self.assertIsInstance(data, pandas.core.frame.DataFrame)
         self.assertEqual(type(data) , pandas.core.frame.DataFrame)
         for _, row in data.iterrows():
@@ -91,7 +91,7 @@ class TestEmhassAdapter(utils.TestStrategy):
         Test if we can use EmhassAdapter and change on live deferables
         """
         # TODO : give parameters to EmhassAdapter.createFromOpenHEMS()
-        emhass = EmhassAdapter.createFromOpenHEMS()
+        emhass = EmhassAdapter.create_from_open_hems()
         deferables = [
             Deferrable(1000, 3),
             Deferrable(300, 2),

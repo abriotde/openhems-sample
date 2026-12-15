@@ -31,77 +31,77 @@ class SourceInverterStrategy(SolarBasedStrategy):
 	 if there is- not so much solar production
 	"""
 
-	def __init__(self, strategyId:str, network: Network, geoPosition: GeoPosition, config):
+	def __init__(self, strategy_id:str, network: Network, geoPosition: GeoPosition, config):
 		self.logger = logging.getLogger(__name__)
 		self.logger.info("SourceInverterStrategy({config})")
-		super().__init__(strategyId, network, geoPosition)
-		self.inverterId = config.get("inverterId", "")
+		super().__init__(strategy_id, network, geoPosition)
+		self.inverter_id = config.get("inverterId", "")
 
-	def switch2solarProduction(self, switch2solarProduction:bool= True):
+	def switch2solar_production(self, switch2solar_production:bool= True):
 		"""
 		Switch to solar production if switch2solarProduction=True
 		Else switch to grid production, all solar production will go to battery
 		"""
-		del switch2solarProduction
+		del switch2solar_production
 		# TODO
 		return True
 
-	def updateNetworkUsingPublicGridSource(self):
+	def update_network_using_public_grid_source(self):
 		"""
 		When we use public grid source
 		"""
-		battery = self.network.getBattery()
-		solarProduction = self.network.getSolarProduction()
-		if self.isDayTime():
-			self.gridTime += 1
-		powerConsumption = self.network.getCurrentPower()
-		if (battery.getLevel()>=battery.highLevel) \
-				or (battery.getLevel()>battery.lowLevel \
-				and solarProduction>powerConsumption):
-			if self.switch2solarProduction():
+		battery = self.network.get_battery()
+		solar_production = self.network.getSolarProduction()
+		if self.is_day_time():
+			self.grid_time += 1
+		power_consumption = self.network.get_current_power()
+		if (battery.get_level()>=battery.high_level) \
+				or (battery.get_level()>battery.low_level \
+				and solar_production>power_consumption):
+			if self.switch2solar_production():
 				self.logger.info("Switched to solar production successfully.")
 			else:
 				self.logger.warning("Fail to switch to solar production.")
 		else: # If solar production shouldn't satisfy switchable consumption, switch on devices.
-			if self.itsStressyDay() and self.isOffPeakTime():
-				self.switchOnMax()
+			if self.its_stressy_day() and self.is_off_peak_time():
+				self.switch_on_max()
 			else:
-				self.switchOnCriticDevices(switchOffOthers=True)
+				self.switch_on_critic_devices(switch_off_others=True)
 
-	def updateNetworkUsingPrivateSource(self):
+	def update_network_using_private_source(self):
 		"""
 		When we use solar panel&batteries&wind private sources.
 		"""
-		battery = self.network.getBattery()
-		solarProduction = self.network.getSolarProduction()
-		if self.isDayTime():
-			self.solarTime += 1
-		powerConsumption = self.network.getCurrentPower()
+		battery = self.network.get_battery()
+		solar_production = self.network.getSolarProduction()
+		if self.is_day_time():
+			self.solar_time += 1
+		power_consumption = self.network.get_current_power()
 		# if Critic battery level
-		if (battery.getLevel()<battery.lowLevel \
-					and solarProduction<powerConsumption\
-				) or battery.getLevel()<battery.minLevel:
-			self.network.switchOffAll()
-			if self.switch2solarProduction(False):
+		if (battery.get_level()<battery.low_level \
+					and solar_production<power_consumption\
+				) or battery.get_level()<battery.minLevel:
+			self.network.switch_off_all()
+			if self.switch2solar_production(False):
 				self.logger.info("Switched to grid source successfully.")
 			else:
 				self.logger.warning("Fail to switch to grid source.")
 		else: # Try to minimize battery charge/discharge cycles
-			if self.switchOnCriticDevices(switchOffOthers=False):
+			if self.switch_on_critic_devices(switch_off_others=False):
 				pass
 			else:
-				if solarProduction<powerConsumption-POWER_MARGIN:
-					self.network.switchOff(powerConsumption-solarProduction)
-				elif solarProduction>powerConsumption+POWER_MARGIN:
-					self.network.switchOn(solarProduction-powerConsumption)
+				if solar_production<power_consumption-POWER_MARGIN:
+					self.network.switchOff(power_consumption-solar_production)
+				elif solar_production>power_consumption+POWER_MARGIN:
+					self.network.switch_on(solar_production-power_consumption)
 
-	def updateNetwork(self, cycleDuration:int, now=None):
+	def update_network(self, cycle_duration:int, now=None):
 		"""
 		Update the Network
 		"""
 		del now
-		if self.network.isGridSourceOn():
-			self.updateNetworkUsingPublicGridSource()
+		if self.network.is_grid_source_on():
+			self.update_network_using_public_grid_source()
 		else: # Grid source is off as it is an inverter
-			self.updateNetworkUsingPrivateSource()
-		return cycleDuration
+			self.update_network_using_private_source()
+		return cycle_duration

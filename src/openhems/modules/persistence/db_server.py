@@ -33,13 +33,13 @@ class OpenHEMSDBServer:
 		return OpenHEMSDBServer._INSTANCE
 
 	@staticmethod
-	def _getDbPath(serverConf: ConfigurationManager) -> str:
+	def _getDbPath(server_conf: ConfigurationManager) -> str:
 		"""
 		Configured path (a relative path is relative to the main configuration file folder,
 		 not to the current directory), else a file next to the main configuration file.
 		"""
-		dbpath = serverConf.get("server.db.path", None)
-		mainConf = serverConf.getMainYamlConfFilepath()
+		dbpath = server_conf.get("server.db.path", None)
+		mainConf = server_conf.get_main_yaml_conf_filepath()
 		baseDir = Path(mainConf).parent if mainConf is not None else None
 		if dbpath:
 			dbpath = Path(dbpath).expanduser()
@@ -50,15 +50,15 @@ class OpenHEMSDBServer:
 			return str(baseDir / OpenHEMSDBServer.DEFAULT_FILENAME)
 		return str(Path(tempfile.gettempdir()) / OpenHEMSDBServer.DEFAULT_FILENAME)
 
-	def __init__(self, network, mylogger, serverConf: ConfigurationManager):
+	def __init__(self, network, mylogger, server_conf: ConfigurationManager):
 		self._network = network
 		self.logger = mylogger
 		self._db = None
-		self._is_on = bool(serverConf.get("server.db.enabled", "bool", defaultValue=True))
-		self._loop_delay = serverConf.get("server.db.loopDelay", "int", defaultValue=120)
-		retention = serverConf.get("server.db.retentionDays", "int", defaultValue=365)
+		self._is_on = bool(server_conf.get("server.db.enabled", "bool", default_value=True))
+		self._loop_delay = server_conf.get("server.db.loopDelay", "int", default_value=120)
+		retention = server_conf.get("server.db.retentionDays", "int", default_value=365)
 		self._retention = datetime.timedelta(days=retention) if retention>0 else None
-		maxSize = serverConf.get("server.db.maxSizeMB", "int", defaultValue=200)
+		maxSize = server_conf.get("server.db.maxSizeMB", "int", default_value=200)
 		self._maxSize = maxSize*1024*1024 if maxSize>0 else None
 		self._now = None
 		self._lastPurge = None
@@ -66,7 +66,7 @@ class OpenHEMSDBServer:
 		self._events = []
 		self._records = []
 		if self._is_on:
-			dbpath = self._getDbPath(serverConf)
+			dbpath = self._getDbPath(server_conf)
 			try:
 				self._db = SqliteRepository(dbpath)
 				self.logger.info("Record power, prices and decisions in '%s'.", dbpath)
@@ -122,20 +122,20 @@ class OpenHEMSDBServer:
 		Save power of every nodes and prices.
 		"""
 		network = self._network
-		nodes = list(network.getAll("inout")) + list(network.getAll("out"))
+		nodes = list(network.get_all("inout")) + list(network.get_all("out"))
 		for node in nodes:
 			try:
-				power = node.getCurrentPower()
+				power = node.get_current_power()
 			# pylint: disable=broad-exception-caught
 			except Exception as e: # Invalid sensor value : Others nodes are still recorded.
 				self.logger.debug("DB : no power for '%s' : %s", node.id, e)
 				power = None
-			isOn = node.isOn() if node.isSwitchable() else None
+			is_on = node.is_on() if node.is_switchable() else None
 			self._db.save_sample(
-				SampleDB(None, now, node.id, type(node).__name__.lower(), power, isOn))
+				SampleDB(None, now, node.id, type(node).__name__.lower(), power, is_on))
 		try:
-			buy = network.getPrice(attime=now)
-			sell = network.getSellPrice(attime=now)
+			buy = network.get_price(attime=now)
+			sell = network.get_sell_price(attime=now)
 		# pylint: disable=broad-exception-caught
 		except Exception as e: # Prices come from contract (Internet for Tempo)
 			self.logger.debug("DB : no price : %s", e)
@@ -228,7 +228,7 @@ class Recorder():
 	def __init__(self, tablename=""):
 		self._stepId = 0
 		self.stepType = None
-		self.deviceId = None
+		self.device_id = None
 		self.tablename = tablename
 		self._count = 0
 		# Records are kept here to model the device (FeedbackSwitch) even
@@ -253,15 +253,15 @@ class Recorder():
 		"""
 		return self._stepId
 
-	def newStep(self, deviceId, stepType):
+	def newStep(self, device_id, stepType):
 		"""
 		Set the step of the recorder.
 		"""
-		self.deviceId = deviceId # Exp: mycar
+		self.device_id = device_id # Exp: mycar
 		self.stepType = stepType # Exp: ON
 		self._stepId += 1
 
-	def getDatas(self, deviceId, stepType):
+	def getDatas(self, device_id, stepType):
 		"""
 		Query Sqlite3 for all 
 		:return: Matrix of datas ordered by time. Each line correspond to a _stepId.
@@ -271,7 +271,7 @@ class Recorder():
 		oldStep = 0
 		initTime = 0
 		for record in self._records:
-			if record.device != deviceId or record.subtype != stepType:
+			if record.device != device_id or record.subtype != stepType:
 				continue
 			if oldStep != record.step:
 				initTime = record.timestamp
@@ -302,7 +302,7 @@ class Recorder():
 		if now is None:
 			now = datetime.datetime.now()
 		record = RecordDB(None, now, self.tablename or "recorder", 
-					self.deviceId, self.stepType, self._stepId, value)
+					self.device_id, self.stepType, self._stepId, value)
 		self._records.append(record)
 		if self._server is not None: # To be stored by the DB server when it will be active.
 			self._server.record(record)

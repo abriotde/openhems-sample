@@ -30,89 +30,89 @@ class Network:
 			printer = print
 		printer("Network(")
 		printer(" IN : ")
-		for elem in self.getAll("inout"):
+		for elem in self.get_all("inout"):
 			printer("  - "+str(elem))
 		printer(" OUT : ")
-		for elem in self.getAll("out"):
+		for elem in self.get_all("out"):
 			printer("  - "+str(elem))
 		printer(")")
 
-	def __init__(self, logger, networkUpdater, nodesConf, server=None):
-		self.networkUpdater: HomeStateUpdater = None
+	def __init__(self, logger, network_updater, nodes_conf, server=None):
+		self.network_updater: HomeStateUpdater = None
 		self.nodes = []
-		self.notificationManager = None
-		self._filteredNodesCache = {} # List of nodes by categories
+		self.notification_manager = None
+		self._filtered_nodes_cache = {} # List of nodes by categories
 		self.logger = logger
-		self._loopNb = 0 # used for cache (if loopNb didn't move, get from cache)
-		self._loopNbMarginPowerOn = -1
-		self._marginPowerOn = -1
+		self._loop_nb = 0 # used for cache (if loopNb didn't move, get from cache)
+		self._loop_nb_margin_power_on = -1
+		self._margin_power_on = -1
 		self.server = server
 		# The only one which gives orders to devices (strategies send requests).
 		self.arbiter = Arbiter(self, logger)
-		self.addNetworkUpdater(networkUpdater, nodesConf)
+		self.add_network_updater(network_updater, nodes_conf)
 
-	def getCycleId(self):
+	def get_cycle_id(self):
 		"""
 		Return the refresh Id of the network.
 		"""
 		if self.server is None:
 			return -1
-		return self.server.getCycleId()
+		return self.server.get_cycle_id()
 
-	def addNetworkUpdater(self, networkUpdater: HomeStateUpdater, nodesConf):
+	def add_network_updater(self, network_updater: HomeStateUpdater, nodes_conf):
 		"""
 		Add a networkUpdater (HomeStateUpdater) with is required.
 		"""
 		# print("addNetworkUpdater()")
-		networkUpdater.initNetwork(self)
-		self.networkUpdater = networkUpdater
-		networkUpdater.getNodes(nodesConf)
-		self.notificationManager = NotificationManager(self.networkUpdater)
+		network_updater.init_network(self)
+		self.network_updater = network_updater
+		network_updater.get_nodes(nodes_conf)
+		self.notification_manager = NotificationManager(self.network_updater)
 		self.print(self.logger.info)
 
-	def getWarningMessages(self):
+	def get_warning_messages(self):
 		"""
 		Return a list of important problems during initializing Network.
 		"""
-		return self.networkUpdater.warningMessages
+		return self.network_updater.warning_messages
 
-	def getSchedule(self):
+	def get_schedule(self):
 		"""
 		Return scheduled planning.
 		"""
 		schedule = {}
-		for node in self.getAll("out"):
+		for node in self.get_all("out"):
 			myid = node.id
-			sc = node.getSchedule()
+			sc = node.get_schedule()
 			schedule[myid] = sc
 		return schedule
 
-	def addNode(self, elem: Node) -> Node:
+	def add_node(self, elem: Node) -> Node:
 		"""
 		Add a node.
 		"""
 		elem.network = self
 		self.nodes.append(elem)
-		self._filteredNodesCache = {}
+		self._filtered_nodes_cache = {}
 		return elem
 
-	def getCurrentPower(self, filterId="inout"):
+	def get_current_power(self, filter_id="inout"):
 		"""
 		Get current power consumption by all network.
 		"""
-		globalPower = 0
-		for elem in self.getAll(filterId):
-			globalPower += elem.getCurrentPower()
-		return globalPower
+		global_power = 0
+		for elem in self.get_all(filter_id):
+			global_power += elem.get_current_power()
+		return global_power
 
-	def _getAll(self, filterId, elemFilter=None):
+	def _get_all(self, filter_id, elem_filter=None):
 		"""
 		Return Out nodes, filtered by strategy=strategyId if set.
 		!!! WARNING !!! filterId and elemFilter must be bijectiv (one-to-one)
 		"""
-		out = self._filteredNodesCache.get(filterId, None)
+		out = self._filtered_nodes_cache.get(filter_id, None)
 		if out is None:
-			if elemFilter is None:
+			if elem_filter is None:
 				filters = {
 					"inout" : (lambda x: isinstance(x, InOutNode)),
 					"out" : (lambda x: isinstance(x, OutNode)),
@@ -121,120 +121,120 @@ class Network:
 					"battery" : (lambda x: isinstance(x, Battery)),
 					"solarpanel" : (lambda x: isinstance(x, SolarPanel)),
 				}
-				elemFilter = filters.get(filterId, None)
-			if elemFilter is not None:
-				out = list(filter(elemFilter, self.nodes))
-				if filterId=="switch":
+				elem_filter = filters.get(filter_id, None)
+			if elem_filter is not None:
+				out = list(filter(elem_filter, self.nodes))
+				if filter_id=="switch":
 					out.sort(
-						reverse=True, key=lambda x:x.getPriority()
+						reverse=True, key=lambda x:x.get_priority()
 					)
-			elif filterId=="":
+			elif filter_id=="":
 				out = self.nodes
 			else:
 				self.logger.error("Network.getAll() : unknown filterId '%s'",
-					 filterId)
+					 filter_id)
 				out = None
-			self._filteredNodesCache[filterId] = out
+			self._filtered_nodes_cache[filter_id] = out
 		return out
 
-	def getAll(self, filterId: str):
+	def get_all(self, filter_id: str):
 		"""
 		Same as private _getAll() except that we can't set custom elemFilter
 		 to avoid incoherence between elemFilter AND filterId
 		"""
-		return self._getAll(filterId)
+		return self._get_all(filter_id)
 
-	def _sumNodesValues(self, filterId, defaultFilter, function):
+	def _sum_nodes_values(self, filter_id, default_filter, function):
 		"""
 		Sum all values from nodes (filtered by filterId).
 		"""
-		if filterId is None:
-			filterId = defaultFilter
-		globalPower= 0
-		for elem in self._getAll(filterId):
-			globalPower += function(elem)
-		return globalPower
+		if filter_id is None:
+			filter_id = default_filter
+		global_power= 0
+		for elem in self._get_all(filter_id):
+			global_power += function(elem)
+		return global_power
 
-	def getMaxPowerProduction(self, filterId=None):
+	def get_max_power_production(self, filter_id=None):
 		"""
 		Get current maximum power consumption possible.
 		It's instant max-power
 		- For solar panel, max-power = current-power.
 		- For public power grid, it's usually a constant.
 		"""
-		return self._sumNodesValues(filterId, "inout", (lambda x: x.getMaxPower()))
+		return self._sum_nodes_values(filter_id, "inout", (lambda x: x.get_max_power()))
 
-	def getMaxPowerConsumption(self):
+	def get_max_power_consumption(self):
 		"""
 		Return how much the network could consume if all devices switched on consume at there max.
 		But we don't have all real nodes we must
 		- Add global power consumption
 		- Add nodes maxPower and substract there currentPower (count in global power)
 		"""
-		globalPower = self.getCurrentPower()
-		for elem in self.getAll("out"):
-			if elem.isOn():
-				globalPower += elem.getMaxPower() - elem.getCurrentPower()
-		return globalPower
+		global_power = self.get_current_power()
+		for elem in self.get_all("out"):
+			if elem.is_on():
+				global_power += elem.get_max_power() - elem.get_current_power()
+		return global_power
 
-	def getMinPower(self, filterId=None):
+	def get_min_power(self, filter_id=None):
 		"""
 		Get current minimum power consumption possible.
 		0 mean, we can't give back power to network grid.
 		"""
-		return self._sumNodesValues(filterId, "inout", (lambda x: x.getMinPower()))
+		return self._sum_nodes_values(filter_id, "inout", (lambda x: x.get_min_power()))
 
-	def getMarginPower(self, filterId=None):
+	def get_margin_power(self, filter_id=None):
 		"""
 		Return margin power
 		(Power to keep before considering extrem value)
 		"""
-		if filterId is None:
-			filterId = "inout"
-		vals = [x.getMarginPower() for x in self.getAll(filterId)]
+		if filter_id is None:
+			filter_id = "inout"
+		vals = [x.get_margin_power() for x in self.get_all(filter_id)]
 		return 0 if not vals else max(vals)
 
-	def getMarginPowerOn(self):
+	def get_margin_power_on(self):
 		"""
 		Get how many power we can add safely
 		"""
-		if self._loopNbMarginPowerOn != self._loopNb:
+		if self._loop_nb_margin_power_on != self._loop_nb:
 			# The maximum production before black-out
-			maxPowerP = self.getMaxPowerProduction()
+			max_power_p = self.get_max_power_production()
 			# The consumption if every switched on devices consume at max capability
-			currentPower = self.getCurrentPower()
-			maxPowerC = self.getMaxPowerConsumption()
-			marginPower = self.getMarginPower()
-			marginA = maxPowerP-(currentPower+marginPower)
-			marginB = maxPowerP-maxPowerC # Maybe is it too safe?
-			self._marginPowerOn = min(marginA, marginB)
-			self._loopNbMarginPowerOn = self._loopNb
-		return self._marginPowerOn
+			current_power = self.get_current_power()
+			max_power_c = self.get_max_power_consumption()
+			margin_power = self.get_margin_power()
+			margin_a = max_power_p-(current_power+margin_power)
+			margin_b = max_power_p-max_power_c # Maybe is it too safe?
+			self._margin_power_on = min(margin_a, margin_b)
+			self._loop_nb_margin_power_on = self._loop_nb
+		return self._margin_power_on
 
-	def reserveMarginPowerOn(self, power):
+	def reserve_margin_power_on(self, power):
 		"""
 		Reduce the margin power for the rest of the cycle, after a device has been switched on:
 		its consumption is not yet visible on sensors.
 		"""
-		self._marginPowerOn = self.getMarginPowerOn() - power
+		self._margin_power_on = self.get_margin_power_on() - power
 
-	def getMarginPowerOff(self):
+	def get_margin_power_off(self):
 		"""
 		Get how many power we can remove safely (Case we do not want to over produce)
 		"""
-		minPower = self.getMinPower()
-		currentPower = self.getCurrentPower()
-		marginPower = self.getMarginPower()
-		marginPowerOff = (currentPower-marginPower)-minPower
-		if marginPowerOff<0: # Need to switch on some elements
-			while marginPowerOff<0:
-				for elem in self.getAll("out"):
-					if elem.isSwitchable() and not elem.isOn():
+		min_power = self.get_min_power()
+		current_power = self.get_current_power()
+		margin_power = self.get_margin_power()
+		margin_power_off = (current_power-margin_power)-min_power
+		if margin_power_off<0: # Need to switch on some elements
+			while margin_power_off<0:
+				for elem in self.get_all("out"):
+					if elem.is_switchable() and not elem.is_on():
 						if self.arbiter.force(elem, True, "network", "Missing consumption"):
-							marginPowerOff += elem.maxPower
+							margin_power_off += elem.max_power
 							# Not safe, should we use minPower or avgPower... TODO?
 			return 0
-		return marginPowerOff
+		return margin_power_off
 
 	def notify(self, message:str):
 		"""
@@ -242,9 +242,9 @@ class Network:
 		(Only push to HomeAssistant for the moment).
 		"""
 		self.logger.info("Network.notify(%s)", message)
-		self.notificationManager.notify(message)
+		self.notification_manager.notify(message)
 
-	def switchOffAll(self):
+	def switch_off_all(self):
 		"""
 		Switch of all connected devices.
 		"""
@@ -253,30 +253,30 @@ class Network:
 		# marginPower = self.getCurrentPower()
 		# self.print(logger.info)
 		ok = True
-		for elem in self.getAll("out"):
-			if elem.isSwitchable() and self.arbiter.force(elem, False, "network", "Switch off all"):
+		for elem in self.get_all("out"):
+			if elem.is_switchable() and self.arbiter.force(elem, False, "network", "Switch off all"):
 				self.logger.warning("Fail to switch off '%s'",elem.id)
 				ok = False
 		return ok
 
-	def updateStates(self):
+	def update_states(self):
 		"""
 		Update network state using the NetworkUpdater
 		"""
-		self._loopNb += 1
-		self.networkUpdater.updateNetwork()
+		self._loop_nb += 1
+		self.network_updater.update_network()
 
-	def isGridSourceOn(self):
+	def is_grid_source_on(self):
 		"""
 		Return true if grid source is available (even if no power is used)
 		"""
-		return self.getAll("publicpowergrid") != []
+		return self.get_all("publicpowergrid") != []
 
-	def getBattery(self) -> Battery:
+	def get_battery(self) -> Battery:
 		"""
 		Return a battery representing the sum of all battery.
 		"""
-		batteries = self.getAll("battery")
+		batteries = self.get_all("battery")
 		l = len(batteries)
 		if l<1:
 			return Battery("fakeBattery", 0, 0)
@@ -284,41 +284,41 @@ class Network:
 			return batteries[0]
 		# TODO
 		bat = copy.copy(batteries[0])
-		bat.setId(batteries[0].id + "_sum")
+		bat.set_id(batteries[0].id + "_sum")
 		return bat
 
-	def getNodesForStrategy(self, strategyId):
+	def get_nodes_for_strategy(self, strategy_id):
 		"""
 		Return list of nodes for a strategy
 		"""
 		# self.logger.debug("getNodesForStrategy(%s)", strategyId)
-		key = "strategy_"+strategyId
-		nodes = self._filteredNodesCache.get(key, None)
+		key = "strategy_"+strategy_id
+		nodes = self._filtered_nodes_cache.get(key, None)
 		if nodes is None:
 			# self.logger.debug("getNodesForStrategy() : generate cache")
 			nodes = []
-			for node in self.getAll("switch"):
-				strategy = node.getStrategyId()
-				if strategy is None or strategy==strategyId:
+			for node in self.get_all("switch"):
+				strategy = node.get_strategy_id()
+				if strategy is None or strategy==strategy_id:
 					nodes.append(node)
-			self._filteredNodesCache[key] = nodes
+			self._filtered_nodes_cache[key] = nodes
 			# self.logger.debug("getNodesForStrategy(%s) = %s", strategyId, nodes)
 		return nodes
 
-	def getHoursRanges(self):
+	def get_hours_ranges(self):
 		"""
 		Return a concatenation of all offpeak ours off sources.
 		"""
 		offpeakhours = []
 		nb = 0
-		for elem in self.getAll("publicpowergrid"):
-			offpeakhours = elem.getContract().getHoursRanges()
+		for elem in self.get_all("publicpowergrid"):
+			offpeakhours = elem.get_contract().get_hours_ranges()
 			nb += 1
 		if nb==0:
 			self.logger.warning("No PublicPowerGrid on the network.")
 		return offpeakhours
 
-	def getPrice(self, now=None, attime=None):
+	def get_price(self, now=None, attime=None):
 		"""
 		Estimate what should be the electricity cost at a Time.
 		If time is None, set to now
@@ -326,51 +326,51 @@ class Network:
 		 (should be allways the same so never mind for comparaison)
 		"""
 		cost = 0
-		for elem in self.getAll("publicpowergrid"):
-			cost = elem.getContract().getPrice(now, attime)
+		for elem in self.get_all("publicpowergrid"):
+			cost = elem.get_contract().get_price(now, attime)
 			return cost
 		return cost
 
-	def getKnownPriceUntil(self, now=None):
+	def get_known_price_until(self, now=None):
 		"""
 		Return: the datetime until which electricity prices are known (not estimated),
 		 None if they are always known (fixed prices, off-peak ranges).
 		"""
 		known = None
-		for elem in self.getAll("publicpowergrid"):
-			until = elem.getContract().getKnownUntil(now)
+		for elem in self.get_all("publicpowergrid"):
+			until = elem.get_contract().get_known_until(now)
 			if until is not None and (known is None or until<known):
 				known = until
 		return known
 
-	def getSellPrice(self, now=None, attime=None):
+	def get_sell_price(self, now=None, attime=None):
 		"""
 		Estimate what should be the electricity sell cost at a Time.
 		If time is None, set to now"
 		"""
 		cost = 0
-		for elem in self.getAll("publicpowergrid"):
-			cost = elem.getContract().getSellPrice(now, attime)
+		for elem in self.get_all("publicpowergrid"):
+			cost = elem.get_contract().get_sell_price(now, attime)
 			return cost
 		return cost
 
-	def getTime(self) -> int:
+	def get_time(self) -> int:
 		"""
 		Get current time
 		"""
-		return self.server.getTime()
+		return self.server.get_time()
 
-	def listComponents(self):
+	def list_components(self):
 		"""
 		Return a list of all components in the network.
 		"""
-		return self.networkUpdater.listComponents()
+		return self.network_updater.list_components()
 
-	def getPublicpowergrid(self):
+	def get_publicpowergrid(self):
 		"""
 		Shortcut to get publicpowergrid as we should have just one.
 		"""
-		nodes = self.getAll("publicpowergrid")
+		nodes = self.get_all("publicpowergrid")
 		if len(nodes)>=1:
 			return nodes[0]
 		return None
@@ -379,10 +379,10 @@ class Network:
 	def __str__(self):
 		out = "Network(\n"
 		out += " IN : \n"
-		for elem in self.getAll("inout"):
+		for elem in self.get_all("inout"):
 			out += "  - "+str(elem)+"\n"
 		out += " OUT : \n"
-		for elem in self.getAll("out"):
+		for elem in self.get_all("out"):
 			out += "  - "+str(elem)+"\n"
 		out += "\n)"
 		return out

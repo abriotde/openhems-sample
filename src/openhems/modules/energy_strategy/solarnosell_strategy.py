@@ -28,15 +28,15 @@ class SolarNoSellStrategy(SolarBasedStrategy):
 	"""
 
 	def __init__(self, mylogger, network: Network,
-			configurationGlobal:ConfigurationManager, configurationStrategy:dict,
-			*, strategyId:str="nosell"):
-		super().__init__(strategyId, network, configurationGlobal, mylogger)
+			configuration_global:ConfigurationManager, configurationStrategy:dict,
+			*, strategy_id:str="nosell"):
+		super().__init__(strategy_id, network, configuration_global, mylogger)
 		self._ratio = configurationStrategy.get("ratio")
 		self._margin = configurationStrategy.get("margin")
-		self._cycleDuration = configurationStrategy.get("cycleDuration")
-		self._refCoefficient = configurationStrategy.get("refCoefficient")
+		self._cycle_duration = configurationStrategy.get("cycleDuration")
+		self._ref_coefficient = configurationStrategy.get("refCoefficient")
 		self.logger.info("SolarNoSellStrategy()")
-		self._cycleNb = 0 # determine the number of cycles.
+		self._cycle_nb = 0 # determine the number of cycles.
 		# If cycleNb == +X, coef was positive during last X cycles
 		# If cycleNb == -X, coef was negative during last X cycles
 		self._coefs = [] # List of last cycleNb coefs
@@ -47,66 +47,66 @@ class SolarNoSellStrategy(SolarBasedStrategy):
 		"""
 		del now
 
-	def switchOnDevices(self, powerMargin):
+	def switch_on_devices(self, power_margin):
 		"""
 		Switch on devices if production > consommation + X * consommationDevice
 		Can switch on many devices if there is enought power powerMargin
 		"""
-		assert powerMargin>self._margin
-		for node in self.getNodes():
-			if node.isOn():
+		assert power_margin>self._margin
+		for node in self.get_nodes():
+			if node.is_on():
 				continue
 			# production > consommation + X * consommationDevice - powerMargin
 			#  = (production - consommation) > X * consommationDevice
 			#  = powerMargin  > X * consommationDevice
 			# powerMargin+(((ratio-1)²-4)/4)*consommationDevice-ratio*margin>0
-			coef = powerMargin+((pow(self._ratio-1, 2)-4)/4)*node.getMaxPower() \
+			coef = power_margin+((pow(self._ratio-1, 2)-4)/4)*node.get_max_power() \
 				-self._ratio*self._margin
 			if coef<=0:
 				continue
-			self._cycleNb = self._cycleNb+1 if self._cycleNb>=0 else 1
-			c = self._cycleNb
+			self._cycle_nb = self._cycle_nb+1 if self._cycle_nb>=0 else 1
+			c = self._cycle_nb
 			self._coefs[c-1] = coef
 			self.logger.info("SolarNoSellStrategy: coef+=%s", coef)
-			if (c>=self._cycleDuration
-					or sum(self._coefs[slice(0,c)])>self._refCoefficient):
-				if self.switchSchedulable(node, True):
-					powerMargin -= node.getMaxPower()
-					if powerMargin<=0:
+			if (c>=self._cycle_duration
+					or sum(self._coefs[slice(0,c)])>self._ref_coefficient):
+				if self.switch_schedulable(node, True):
+					power_margin -= node.get_max_power()
+					if power_margin<=0:
 						return True
 		return False
 
-	def switchOffDevices(self, powerMargin):
+	def switch_off_devices(self, power_margin):
 		"""
 		Switch off devices if production < consommation - (1-X) * consommationDevice
 		Can switch off many devices if there is enought power powerMargin
 		"""
-		assert powerMargin<self._margin
+		assert power_margin<self._margin
 		# Reverse because begin to switch off nodes with lowest priority
-		for node in reversed(self.getNodes()):
-			if not node.isOn():
+		for node in reversed(self.get_nodes()):
+			if not node.is_on():
 				continue
 			# production < consommation - (1-X) * consommationDevice
 			#  = (production - consommation) < (X-1) * consommationDevice
 			# Solution with coef between -1 and 1 : X = - (((ratio-1)²-4)/4)
 			# powerMargin+(1+(((ratio-1)²-4)/4))*consommationDevice-ratio*margin<0
-			coef = powerMargin+(1+((pow(self._ratio-1, 2)-4)/4))*node.getCurrentPower() \
+			coef = power_margin+(1+((pow(self._ratio-1, 2)-4)/4))*node.get_current_power() \
 				-self._ratio*self._margin
 			if coef>=0:
 				continue
-			self._cycleNb = self._cycleNb-1 if self._cycleNb<=0 else -1
-			c = -1*self._cycleNb
+			self._cycle_nb = self._cycle_nb-1 if self._cycle_nb<=0 else -1
+			c = -1*self._cycle_nb
 			self._coefs[c-1] = coef
 			self.logger.info("SolarNoSellStrategy: coef-=%s", coef)
-			if (c>=self._cycleDuration
-					or sum(self._coefs[slice(0,c)])>self._refCoefficient):
-				if self.switchSchedulable(node, False):
-					powerMargin += node.getMaxPower()
-					if powerMargin>=0:
+			if (c>=self._cycle_duration
+					or sum(self._coefs[slice(0,c)])>self._ref_coefficient):
+				if self.switch_schedulable(node, False):
+					power_margin += node.get_max_power()
+					if power_margin>=0:
 						return True
 		return False
 
-	def apply(self, cycleDuration, now):
+	def apply(self, cycle_duration, now):
 		"""
 		Called on each loop to switch on/off devices.
 		Switch on devices if production > consommation + X * consommationDevice
@@ -116,17 +116,17 @@ class SolarNoSellStrategy(SolarBasedStrategy):
 		"""
 		del now
 		self.logger.debug("SolarNoSellStrategy.apply()")
-		consumption = self.network.getCurrentPower()
-		consumptionBattery = self.network.getCurrentPower("battery")
-		productionSolarPanel = self.network.getCurrentPower("solarpanel")
-		powerMargin = productionSolarPanel - consumption + consumptionBattery
-		if powerMargin>self._margin:
-			if self.switchOnDevices(powerMargin):
-				return max(cycleDuration/5, 3)
-		elif powerMargin<self._margin:
-			if self.switchOffDevices(powerMargin):
-				return max(cycleDuration/5, 3)
+		consumption = self.network.get_current_power()
+		consumption_battery = self.network.get_current_power("battery")
+		production_solar_panel = self.network.get_current_power("solarpanel")
+		power_margin = production_solar_panel - consumption + consumption_battery
+		if power_margin>self._margin:
+			if self.switch_on_devices(power_margin):
+				return max(cycle_duration/5, 3)
+		elif power_margin<self._margin:
+			if self.switch_off_devices(power_margin):
+				return max(cycle_duration/5, 3)
 		# TODO : Return short timeout if we switch on a device,
 		#  to quicly react if it's not enough (or too much)
 		#  (more chances are the state will evolv after).
-		return cycleDuration
+		return cycle_duration

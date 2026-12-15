@@ -14,7 +14,6 @@ from importlib import util
 from importlib.metadata import version
 from packaging.version import Version
 
-# pylint: disable=invalid-name
 
 emhassModuleSpec = util.find_spec('emhass')
 if emhassModuleSpec is not None and Version(version('emhass'))>Version('0.9.0'):
@@ -86,8 +85,8 @@ if args.docker:
 		startTimestep = 0
 		endTimestep = 0
 		constant = False
-		startPenalty: float = 0.0
-		asSemiCont: bool = True
+		start_penalty: float = 0.0
+		as_semi_cont: bool = True
 else:
 	from openhems.modules.energy_strategy.driver.emhass_adapter import Deferrable
 	emhass_conf = {
@@ -103,12 +102,12 @@ else:
 	config = em_utils.build_config(emhass_conf, logger, retrieve_json, \
 		legacy_config_path=emhass_conf['config_path'])
 	# print("config:",config)
-	paramsSecrets = {}
+	params_secrets = {}
 	emhass_conf, built_secrets = em_utils.build_secrets(\
 		emhass_conf, logger, secrets_path=SECRETS_PATH)
-	paramsSecrets.update(built_secrets)
+	params_secrets.update(built_secrets)
 	# print("PARAMSSecrets", built_secrets, SECRETS_PATH)
-	PARAMS = em_utils.build_params(emhass_conf, paramsSecrets, config, logger)
+	PARAMS = em_utils.build_params(emhass_conf, params_secrets, config, logger)
 	PARAMS = json.dumps(PARAMS)
 
 print("PARAMS:",PARAMS)
@@ -135,8 +134,8 @@ if input_data_dict:
 	optim_conf['def_start_timestep'] = [d.startTimestep for d in deferables]
 	optim_conf['def_end_timestep'] = [d.endTimestep for d in deferables]
 	optim_conf['set_def_constant'] = [d.constant for d in deferables]
-	optim_conf['def_start_penalty'] = [d.startPenalty for d in deferables]
-	optim_conf['treat_def_as_semi_cont'] = [d.asSemiCont for d in deferables]
+	optim_conf['def_start_penalty'] = [d.start_penalty for d in deferables]
+	optim_conf['treat_def_as_semi_cont'] = [d.as_semi_cont for d in deferables]
 
 	optim_conf['number_of_deferrable_loads'] = optim_conf['num_def_loads']
 	optim_conf['nominal_power_of_deferrable_loads'] = optim_conf['P_deferrable_nom']

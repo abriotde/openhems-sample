@@ -14,7 +14,7 @@ sys.path.append(os.path.dirname(__file__))
 # from openhems.modules.web.web_streamlit import get_logger
 from openhems.unix_socket_action import UnixSocketAction, SOCKET_PATH
 
-# pylint: disable=invalid-name, bad-indentation
+# pylint: disable=bad-indentation
 
 class UnixSocketClient:
     """

@@ -1,4 +1,3 @@
-#pylint: disable=invalid-name
 """
 Page for OpenHEMS configuration, with two modes:
 - YAML editor: edit the configuration as a YAML file (with validation)
@@ -715,7 +714,7 @@ def get_current_configuration():
         with open(configurator_path, "r", encoding="utf-8") as f1:
             return yaml.safe_load(f1)
     else:
-        conf0 = st.session_state.configurator.retrieveYamlConfig()
+        conf0 = st.session_state.configurator.retrieve_yaml_config()
         with open(configurator_path, "r", encoding="utf-8") as f1:
             conf1 = yaml.safe_load(f1)
         if obj_differ(conf0, conf1):

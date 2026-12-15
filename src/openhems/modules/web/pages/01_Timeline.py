@@ -1,4 +1,3 @@
-#pylint: disable=invalid-name
 """
 Page to see a timeline of passed/futur actions:
  * Passed: when devices were switched on/off (from the recorded history).

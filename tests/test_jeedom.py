@@ -11,14 +11,14 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import yaml
-# pylint: disable=wrong-import-position, import-error
+# pylint: disable=wrong-import-position, import-error, duplicate-code
 sys.path.append(str(Path(__file__).parents[0]))
 import utils
 from openhems.modules.network import HomeStateUpdaterException
 
-def command(cmdId, name, kind="info", eqLogic=1, **kwargs):
+def command(cmd_id, name, kind="info", eq_logic=1, **kwargs):
     """A command as exported by Jeedom."""
-    return {"id": str(cmdId), "name": name, "type": kind, "eqLogic_id": str(eqLogic),
+    return {"id": str(cmd_id), "name": name, "type": kind, "eqLogic_id": str(eq_logic),
             "logicalId": "", "generic_type": None, "value": "", "currentValue": None, **kwargs}
 
 
@@ -28,7 +28,7 @@ class FakeJeedom(ThreadingHTTPServer):
     def __init__(self):
         super().__init__(("127.0.0.1", 0), _Handler)
         self.commands = {c["id"]: c for c in [
-            command(1, "Power", eqLogic=2, currentValue=300),
+            command(1, "Power", eq_logic=2, currentValue=300),
             command(2, "State", currentValue=0),
             command(3, "Power", currentValue=0),
             command(4, "Turn on", "action", generic_type="ENERGY_ON", value="2"),
@@ -120,7 +120,7 @@ class TestJeedom(utils.TestStrategy):
         self.loop(30)
         self.assertEqual([c["id"] for c in self.jeedom.calls("cmd::execCmd")], ["4"])
         self.assertEqual(self.jeedom.calls("cmd::execCmd")[0]["apikey"], "api-key")
-        self.check_values(["car"], [1800], isOn=[True])
+        self.check_values(["car"], [1800], is_on=[True])
         self.assertTrue(self.jeedom.calls("message::add"))
 
     def test_refused_switch_stays_off(self):
@@ -131,7 +131,7 @@ class TestJeedom(utils.TestStrategy):
         with unittest.mock.patch("time.sleep"):
             self.loop(30)
         self.loop(30)
-        self.assertFalse(self.nodes["car"].isOn())
+        self.assertFalse(self.nodes["car"].is_on())
 
     def test_no_value_is_unavailable(self):
         """A command without value raise HomeStateUpdaterException."""

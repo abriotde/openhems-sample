@@ -15,7 +15,7 @@ class GuessIsOnFeeder(Feeder):
 	Guess if node is on with currentPower. Usefull for not home-automationable devices.
 	We can just add a connected plug.
 	"""
-	def __init__(self, source, nbCycleWithoutPowerForOff=1):
+	def __init__(self, source, nb_cycle_without_power_for_off=1):
 		"""
 		:param source: The node source of power with network.getCycleId() and getCurrentPower().
 		:param nbCycleWithoutPowerForOff:
@@ -23,27 +23,27 @@ class GuessIsOnFeeder(Feeder):
 		"""
 		super().__init__(source)
 		self._value = source
-		self._nbCycleWithoutPower = 0
-		self._lastCycleId = -1
+		self._nb_cycle_without_power = 0
+		self._last_cycle_id = -1
 		# Number of cycle without power before we consider the device is off
-		self.nbCycleWithoutPowerForOff = nbCycleWithoutPowerForOff
+		self.nb_cycle_without_power_for_off = nb_cycle_without_power_for_off
 
-	def getValue(self):
+	def get_value(self):
 		"""
 		Return True if the device is on (consuming power).
 		"""
-		if self._value.getCurrentPower()>0:
-			self._nbCycleWithoutPower = 0
+		if self._value.get_current_power()>0:
+			self._nb_cycle_without_power = 0
 			return True
-		cycleId = self._value.network.getCycleId()
-		if self._lastCycleId!=cycleId:
-			self._nbCycleWithoutPower += 1
-			self._lastCycleId=cycleId
-		return self._nbCycleWithoutPower<self.nbCycleWithoutPowerForOff
+		cycle_id = self._value.network.get_cycle_id()
+		if self._last_cycle_id!=cycle_id:
+			self._nb_cycle_without_power += 1
+			self._last_cycle_id=cycle_id
+		return self._nb_cycle_without_power<self.nb_cycle_without_power_for_off
 
 	def __str__(self):
-		return (f"GuessIsOnFeeder(isOn={self.getValue()},"
-			f"nbCycleWithoutPowerForOff={self.nbCycleWithoutPowerForOff})")
+		return (f"GuessIsOnFeeder(isOn={self.get_value()},"
+			f"nbCycleWithoutPowerForOff={self.nb_cycle_without_power_for_off})")
 
 	def __repr__(self):
 		return str(self)
@@ -55,30 +55,31 @@ class OutNode(Node):
 	This is usefull for appliances not switchable by home automation but wich can consum a lot.
 	This is to take care of their max consumption in OpenHEMSServer.check() to avoid over-load.
 	"""
-	def __init__(self, nameId, currentPower, maxPower, *, network=None, nbCycleWithoutPowerForOff=0):
-		isOn = GuessIsOnFeeder(self, nbCycleWithoutPowerForOff)
-		super().__init__(nameId, currentPower, maxPower, network=network, isOnFeeder=isOn)
+	def __init__(self, name_id, current_power, max_power, *, network=None,
+			nb_cycle_without_power_for_off=0):
+		is_on = GuessIsOnFeeder(self, nb_cycle_without_power_for_off)
+		super().__init__(name_id, current_power, max_power, network=network, is_on_feeder=is_on)
 
-	def isSwitchable(self):
+	def is_switchable(self):
 		return False
 
-	def getFeeder(self, sourceType):
+	def get_feeder(self, source_type):
 		"""
 		:sourceType: Availables are "currentPower"
 		"""
-		if sourceType=="currentPower":
-			return self._currentPower
-		return super().getFeeder(sourceType)
+		if source_type=="currentPower":
+			return self._current_power
+		return super().get_feeder(source_type)
 
-	def setFakeSwitchFeeder(self, isOnFeeder):
+	def set_fake_switch_feeder(self, is_on_feeder):
 		"""
 		Function used in FakeNetwork.getFeeder()
 		"""
-		self._currentPower = FakeSwitchFeeder(self._currentPower, isOnFeeder)
+		self._current_power = FakeSwitchFeeder(self._current_power, is_on_feeder)
 
 	def __str__(self):
-		return (f"OutNode(name={self.name}, currentPower={self._currentPower},"
-			f"maxPower={self._maxPower}, isOn={self.isOn()})")
+		return (f"OutNode(name={self.name}, currentPower={self._current_power},"
+			f"maxPower={self._max_power}, isOn={self.is_on()})")
 
 	def __repr__(self):
 		return str(self)
@@ -88,48 +89,48 @@ class Switch(OutNode):
 	Electricity consumer (like washing-machine, water-heater)
 	wich can be switch on/off.
 	"""
-	def __init__(self, node, isOnFeeder=None, *, strategyId=None, priority=50):
-		if isOnFeeder is None:
+	def __init__(self, node, is_on_feeder=None, *, strategy_id=None, priority=50):
+		if is_on_feeder is None:
 			raise ConfigurationException("Declare a Switch() but without seting isOn.")
-		super(OutNode, self).__init__(node.name, node._currentPower, node._maxPower,
-								isOnFeeder=isOnFeeder, network=node.network)
+		super(OutNode, self).__init__(node.name, node._current_power, node._max_power,
+								is_on_feeder=is_on_feeder, network=node.network)
 		self.schedule = OpenHEMSSchedule(self.id, self.name, self)
-		if strategyId is None:
-			strategyId = self.network.getDefaultStrategy().id
-		self.strategyId = strategyId
+		if strategy_id is None:
+			strategy_id = self.network.getDefaultStrategy().id
+		self.strategy_id = strategy_id
 		self._priority = priority
 
-	def getFeeder(self, sourceType):
+	def get_feeder(self, source_type):
 		"""
 		:sourceType: Availables are "isOn", "currentPower"
 		"""
-		if sourceType=="isOn":
-			return self._isOn
-		return super().getFeeder(sourceType)
+		if source_type=="isOn":
+			return self._is_on
+		return super().get_feeder(source_type)
 
-	def isSwitchable(self):
+	def is_switchable(self):
 		return True
 
-	def isOn(self):
+	def is_on(self):
 		"""
 		Return True if the device is on (consuming power).
 		"""
 		# useless, but as GuessIsOnFeeder could be replace by overiding isOn() method
-		return super(OutNode, self).isOn()
+		return super(OutNode, self).is_on()
 
-	def getPriority(self):
+	def get_priority(self):
 		"""
 		:return int: number representing the level of priority
 		"""
 		return self._priority
 
-	def getSchedule(self):
+	def get_schedule(self):
 		"""
 		Return schedule
 		"""
 		return self.schedule
 
-	def setCondition(self, condition):
+	def set_condition(self, condition):
 		"""
 		Set a condition to switchOn
 		even if the node is  not manually schedule.
@@ -137,34 +138,34 @@ class Switch(OutNode):
 		self.schedule.set_condition(condition)
 		return condition
 
-	def isScheduled(self):
+	def is_scheduled(self):
 		"""
 		Return True, if device is schedule to be on
 		"""
-		sch = self.getSchedule()
+		sch = self.get_schedule()
 		if sch is not None:
 			return sch.is_scheduled()
 		return False
 
-	def decrementTime(self, time:int) -> int:
+	def decrement_time(self, time:int) -> int:
 		"""
 		Decrease time of schedule and return remaining time.
 		"""
-		sch = self.getSchedule()
-		if sch is not None and self.isOn():
-			constraints = self.getConstraints()
-			if constraints is not None and constraints.isUnderMinPower():
+		sch = self.get_schedule()
+		if sch is not None and self.is_on():
+			constraints = self.get_constraints()
+			if constraints is not None and constraints.is_under_min_power():
 				return sch.duration # Paused: the device is not really working
 			return sch.decrement_time(time)
 		return 0
 
-	def getStrategyId(self):
+	def get_strategy_id(self):
 		"""
 		Return StrategyId
 		"""
-		return self.strategyId
+		return self.strategy_id
 
 	def __str__(self):
-		return (f"Switch(name={self.name}, strategy={self.strategyId}, priority={self._priority}"
-			f" currentPower={self._currentPower},"
-			f"maxPower={self._maxPower}, isOn={self.isOn()})")
+		return (f"Switch(name={self.name}, strategy={self.strategy_id}, priority={self._priority}"
+			f" currentPower={self._current_power},"
+			f"maxPower={self._max_power}, isOn={self.is_on()})")

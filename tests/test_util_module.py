@@ -51,7 +51,7 @@ class TestUtilModule(unittest.TestCase):
         self.assertEqual(value, '')
 
         # Test overriden configurations values
-        configurator.addYamlConfig(ROOT_PATH / 'tests/data/openhems_testutil.yaml')
+        configurator.add_yaml_config(ROOT_PATH / 'tests/data/openhems_testutil.yaml')
         value = configurator.get("server.logfile")
         self.assertEqual(value, '')
 
@@ -76,7 +76,7 @@ class TestUtilModule(unittest.TestCase):
             "key0.key1":123,
             "al":[1,2,3]
         }
-        new_dict = ConfigurationManager.toTree(conf)
+        new_dict = ConfigurationManager.to_tree(conf)
         self.assertEqual("{'al': [1, 2, 3], 'key0': {'key1': 123, 'toto': 'alpha'}}",str(new_dict))
 
     def test_cast_utility(self):
@@ -85,20 +85,20 @@ class TestUtilModule(unittest.TestCase):
         """
         # print("test_castUtility()")
         # Cast Str => Int
-        value = CastUtililty.toType('int', '2')
+        value = CastUtililty.to_type('int', '2')
         self.assertEqual(value, 2)
         with self.assertRaises(CastException) as _:
-            value = CastUtililty.toType('int', 'unavailable')
+            value = CastUtililty.to_type('int', 'unavailable')
 
         # Str => Bool
-        value = CastUtililty.toType('bool', '1')
+        value = CastUtililty.to_type('bool', '1')
         self.assertEqual(value, True)
-        value = CastUtililty.toType('bool', '0')
+        value = CastUtililty.to_type('bool', '0')
         self.assertEqual(value, False)
         # Int => Bool
-        value = CastUtililty.toType('bool', 3)
+        value = CastUtililty.to_type('bool', 3)
         self.assertEqual(value, True)
-        value = CastUtililty.toType('bool', 0)
+        value = CastUtililty.to_type('bool', 0)
         self.assertEqual(value, False)
 
     # pylint: disable=invalid-name
@@ -111,37 +111,37 @@ class TestUtilModule(unittest.TestCase):
         # Check range contains midnight
         offpeakRange = HoursRanges([["22:00:00","06:00:00"]])
         # Check for sensitive time for midnight
-        inOffpeakRange, _, _ = offpeakRange.checkRange(
+        in_offpeak_range, _, _ = offpeakRange.check_range(
             datetime(2024, 7, 11, 23, 00, 00)
         )
-        self.assertTrue(inOffpeakRange)
+        self.assertTrue(in_offpeak_range)
         # Check for not o'clock time
-        inOffpeakRange, rangeEnd, _ = offpeakRange.checkRange(
+        in_offpeak_range, range_end, _ = offpeakRange.check_range(
             datetime(2024, 7, 11, 6, 30, 00)
         )
-        self.assertFalse(inOffpeakRange)
-        self.assertEqual(rangeEnd.strftime("%H%M%S"), "220000")
+        self.assertFalse(in_offpeak_range)
+        self.assertEqual(range_end.strftime("%H%M%S"), "220000")
 
         # Check for 2 ranges
         offpeakRange = HoursRanges(
             [["10:00:00","11:30:00"],["14:00:00","16:00:00"]]
         )
-        inOffpeakRange, rangeEnd, _ = offpeakRange.checkRange(
+        in_offpeak_range, range_end, _ = offpeakRange.check_range(
             datetime(2024, 7, 11, 15, 00, 00)
         )
-        self.assertTrue(inOffpeakRange)
-        self.assertEqual(rangeEnd.strftime("%H%M%S"), "160000")
-        inOffpeakRange, rangeEnd, _ = offpeakRange.checkRange(
+        self.assertTrue(in_offpeak_range)
+        self.assertEqual(range_end.strftime("%H%M%S"), "160000")
+        in_offpeak_range, range_end, _ = offpeakRange.check_range(
             datetime(2024, 7, 11, 23, 00, 00)
         )
-        self.assertFalse(inOffpeakRange)
-        self.assertEqual(rangeEnd.strftime("%H%M%S"), "100000")
+        self.assertFalse(in_offpeak_range)
+        self.assertEqual(range_end.strftime("%H%M%S"), "100000")
         # Check in middle of 2 range
-        inOffpeakRange, rangeEnd, _ = offpeakRange.checkRange(
+        in_offpeak_range, range_end, _ = offpeakRange.check_range(
             datetime(2024, 7, 11, 12, 34, 56)
         )
-        self.assertFalse(inOffpeakRange)
-        self.assertEqual(rangeEnd.strftime("%H%M%S"), "140000")
+        self.assertFalse(in_offpeak_range)
+        self.assertEqual(range_end.strftime("%H%M%S"), "140000")
 
         offpeakRange = HoursRanges([
             "22h-06h",
@@ -172,8 +172,8 @@ class TestUtilModule(unittest.TestCase):
         #   FakeNetwork.notify("A test message." occured 56 more times)
         f = io.StringIO()
         with contextlib.redirect_stdout(f):
-            networkUpdater = FakeNetwork()
-            notificator = NotificationManager(networkUpdater, logger)
+            network_updater = FakeNetwork()
+            notificator = NotificationManager(network_updater, logger)
             fakeMessage = "A test message."
             # notificator.notify(fakeMessage)
             for _ in range(MessageHistory.COMPACT_SIZE*MessageHistory.COMPACT_SIZE):

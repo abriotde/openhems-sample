@@ -21,7 +21,7 @@ class EpexSpotApi:
 		self.zone = zone
 		self.logger = logger if logger is not None else logging.getLogger(__name__)
 		self._days = {}      # date => list of (datetime start, price in EUR/kWh)
-		self._lastTry = {}   # date => datetime of last failing/empty call
+		self._last_try = {}   # date => datetime of last failing/empty call
 
 	def _call(self, day):
 		"""
@@ -56,7 +56,7 @@ class EpexSpotApi:
 		slots.sort(key=lambda s: s[0])
 		return slots
 
-	def getDay(self, day, now=None):
+	def get_day(self, day, now=None):
 		"""
 		:param date day: day to get
 		:return list: [(datetime start, EUR/kWh), ...], empty if not available.
@@ -66,26 +66,26 @@ class EpexSpotApi:
 		slots = self._days.get(day)
 		if slots:
 			return slots
-		last = self._lastTry.get(day)
+		last = self._last_try.get(day)
 		if last is not None and now - last < self.RETRY_DELAY:
 			return []
 		self.logger.debug("Call EPEX Spot API for %s", day)
 		slots = self._call(day)
 		if slots:
 			self._days[day] = slots
-			self._lastTry.pop(day, None)
+			self._last_try.pop(day, None)
 			# Free old days
 			for old in [d for d in self._days if d < day - datetime.timedelta(days=2)]:
 				del self._days[old]
 		else:
-			self._lastTry[day] = now
+			self._last_try[day] = now
 		return slots
 
-	def getPrice(self, attime, now=None):
+	def get_price(self, attime, now=None):
 		"""
 		:return float: EPEX Spot price in EUR/kWh at 'attime' (taxes excluded), None if unknown
 		"""
-		slots = self.getDay(attime.date(), now)
+		slots = self.get_day(attime.date(), now)
 		price = None
 		for start, val in slots:
 			if start <= attime:

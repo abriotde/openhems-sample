@@ -26,36 +26,36 @@ class FlexibleContract(GenericContract):
 	"""
 	KEEP_DAYS = 3
 
-	def __init__(self, *, defaultPrice=0.2, sellPrice=0.0, offpeakHours=8, maxOffpeakPrice=None):
-		super().__init__(None, defaultPrice=defaultPrice, outRangePrice=defaultPrice,
-		                 sellPrice=sellPrice)
-		self.defaultPrice = defaultPrice
-		self.offpeakHours = offpeakHours
-		self.maxOffpeakPrice = maxOffpeakPrice
-		self._slotsCache = {}    # day => ([(start datetime, price)...], slot duration)
-		self._offpeakCache = {}  # day => set of start datetime of off-peak slots
-		self._rangesCache = {}   # day => HoursRanges
+	def __init__(self, *, default_price=0.2, sell_price=0.0, offpeak_hours=8, max_offpeak_price=None):
+		super().__init__(None, default_price=default_price, out_range_price=default_price,
+		                 sell_price=sell_price)
+		self.default_price = default_price
+		self.offpeak_hours = offpeak_hours
+		self.max_offpeak_price = max_offpeak_price
+		self._slots_cache = {}    # day => ([(start datetime, price)...], slot duration)
+		self._offpeak_cache = {}  # day => set of start datetime of off-peak slots
+		self._ranges_cache = {}   # day => HoursRanges
 
 	def __str__(self):
-		return (f"{type(self).__name__}(defaultPrice={self.defaultPrice}, "
-			f"sellPrice={self.sellPrice}, offpeakHours={self.offpeakHours}, "
-			f"maxOffpeakPrice={self.maxOffpeakPrice})")
+		return (f"{type(self).__name__}(defaultPrice={self.default_price}, "
+			f"sellPrice={self.sell_price}, offpeakHours={self.offpeak_hours}, "
+			f"maxOffpeakPrice={self.max_offpeak_price})")
 
 	@staticmethod
-	def extractFlexibleFromDict(dictConf, configuration, classname):
+	def extract_flexible_from_dict(dict_conf, configuration, classname):
 		"""
 		Parse a configuration dict to get the FlexibleContract constructor parameters.
 		:return dict: keyword arguments of FlexibleContract.__init__()
 		"""
-		keys = (dictConf, configuration, classname)
+		keys = (dict_conf, configuration, classname)
 		return {
-			"defaultPrice": GenericContract.get("defaultPrice", keys, "float"),
-			"sellPrice": GenericContract.get("sellPrice", keys, "float"),
-			"offpeakHours": GenericContract.get("offpeakHours", keys, "float"),
-			"maxOffpeakPrice": GenericContract.get("maxOffpeakPrice", keys, "float"),
+			"default_price": GenericContract.get("defaultPrice", keys, "float"),
+			"sell_price": GenericContract.get("sellPrice", keys, "float"),
+			"offpeak_hours": GenericContract.get("offpeakHours", keys, "float"),
+			"max_offpeak_price": GenericContract.get("maxOffpeakPrice", keys, "float"),
 		}
 
-	def getSlots(self, day, now=None):
+	def get_slots(self, day, now=None):
 		"""
 		To be implemented by subclasses.
 		:param date day: day to get
@@ -65,15 +65,15 @@ class FlexibleContract(GenericContract):
 		"""
 		raise NotImplementedError(f"{type(self).__name__}.getSlots() must be implemented")
 
-	def _getDaySlots(self, now, day):
+	def _get_day_slots(self, now, day):
 		"""
 		Return: ([(start datetime, price)...], slot duration) of a day,
 		 or None if the day is not fully available.
 		"""
-		data = self._slotsCache.get(day)
+		data = self._slots_cache.get(day)
 		if data is not None:
 			return data
-		slots = self.getSlots(day, now)
+		slots = self.get_slots(day, now)
 		if len(slots) < 2:
 			return None
 		duration = min(b[0] - a[0] for a, b in zip(slots, slots[1:]))
@@ -83,30 +83,30 @@ class FlexibleContract(GenericContract):
 				or covered < datetime.timedelta(hours=23):
 			return None
 		data = (slots, duration)
-		for old in [d for d in self._slotsCache if d < day - datetime.timedelta(days=self.KEEP_DAYS)]:
-			for cache in (self._slotsCache, self._offpeakCache, self._rangesCache):
+		for old in [d for d in self._slots_cache if d < day - datetime.timedelta(days=self.KEEP_DAYS)]:
+			for cache in (self._slots_cache, self._offpeak_cache, self._ranges_cache):
 				cache.pop(old, None)
-		self._slotsCache[day] = data
+		self._slots_cache[day] = data
 		return data
 
-	def getPrice(self, now=None, attime=None):
+	def get_price(self, now=None, attime=None):
 		"""
 		Return: the kWh price at 'attime' (default now),
 		 or defaultPrice if the prices are not available.
 		"""
 		if now is None:
 			now = datetime.datetime.now()
-		mytime = self.getTime(now, attime)
-		data = self._getDaySlots(now, mytime.date())
+		mytime = self.get_time(now, attime)
+		data = self._get_day_slots(now, mytime.date())
 		if data is None:
-			return self.defaultPrice
+			return self.default_price
 		slots, duration = data
 		for start, price in slots:
 			if start <= mytime < start + duration:
 				return price
-		return self.defaultPrice
+		return self.default_price
 
-	def getKnownUntil(self, now=None):
+	def get_known_until(self, now=None):
 		"""
 		Return: the end of the last slot of the consecutive available days from today
 		 (Prices of the next day are published around 13h, after that getPrice() is
@@ -118,7 +118,7 @@ class FlexibleContract(GenericContract):
 		day = now.date()
 		known = datetime.datetime.combine(day, datetime.time(0))
 		for _ in range(self.KEEP_DAYS):
-			data = self._getDaySlots(now, day)
+			data = self._get_day_slots(now, day)
 			if data is None:
 				break
 			slots, duration = data
@@ -126,7 +126,7 @@ class FlexibleContract(GenericContract):
 			day += datetime.timedelta(days=1)
 		return known
 
-	def getForecast(self, now=None, hours=48):
+	def get_forecast(self, now=None, hours=48):
 		"""
 		Return the known price forecast, from the slot of now, for the next 'hours' hours.
 		:return list: [(datetime start, price EUR/kWh), ...] (not available days are skipped)
@@ -137,7 +137,7 @@ class FlexibleContract(GenericContract):
 		forecast = []
 		day = now.date()
 		while day <= end.date():
-			data = self._getDaySlots(now, day)
+			data = self._get_day_slots(now, day)
 			if data is not None:
 				slots, duration = data
 				forecast += [(start, price) for start, price in slots
@@ -146,7 +146,7 @@ class FlexibleContract(GenericContract):
 		return forecast
 
 	@staticmethod
-	def _toTime(moment, base):
+	def _to_time(moment, base):
 		"""
 		Convert a datetime to Time, a datetime on the day after 'base' day is 24h => Time(0).
 		"""
@@ -154,53 +154,53 @@ class FlexibleContract(GenericContract):
 			return Time(0)
 		return Time(moment.hour*10000 + moment.minute*100 + moment.second)
 
-	def getHoursRanges(self, now=None, attime=None):
+	def get_hours_ranges(self, now=None, attime=None):
 		"""
 		Return: hours range of the day of 'attime' (one range by slot).
 		 Fall back to a single defaultPrice range if the day is not available.
 		"""
-		day = self.getTime(now, attime).date()
-		data = self._getDaySlots(now, day)
+		day = self.get_time(now, attime).date()
+		data = self._get_day_slots(now, day)
 		if data is None:
-			return HoursRanges([], outRangeCost=self.defaultPrice)
-		if day not in self._rangesCache:
+			return HoursRanges([], out_range_cost=self.default_price)
+		if day not in self._ranges_cache:
 			slots, duration = data
-			self._rangesCache[day] = HoursRanges(
-				[[self._toTime(start, day), self._toTime(start + duration, day), price]
+			self._ranges_cache[day] = HoursRanges(
+				[[self._to_time(start, day), self._to_time(start + duration, day), price]
 					for start, price in slots])
-		return self._rangesCache[day]
+		return self._ranges_cache[day]
 
-	def getOffpeakSlots(self, now=None, attime=None):
+	def get_offpeak_slots(self, now=None, attime=None):
 		"""
 		Single place which defines off-peak periods of the day of 'attime':
 		 the cheapest slots for a total of 'offpeakHours' hours, but never a slot
 		 whose price is above 'maxOffpeakPrice'.
 		Return: set of start datetime of off-peak slots, empty if the day is not available.
 		"""
-		day = self.getTime(now, attime).date()
-		data = self._getDaySlots(now, day)
+		day = self.get_time(now, attime).date()
+		data = self._get_day_slots(now, day)
 		if data is None:
 			return set()
-		if day not in self._offpeakCache:
+		if day not in self._offpeak_cache:
 			slots, duration = data
-			nbSlots = round(self.offpeakHours * 3600 / duration.total_seconds())
-			cheapest = sorted(slots, key=lambda s: (s[1], s[0]))[:nbSlots]
-			if self.maxOffpeakPrice is not None:
-				cheapest = [s for s in cheapest if s[1] <= self.maxOffpeakPrice]
-			self._offpeakCache[day] = {start for start, _ in cheapest}
-		return self._offpeakCache[day]
+			nb_slots = round(self.offpeak_hours * 3600 / duration.total_seconds())
+			cheapest = sorted(slots, key=lambda s: (s[1], s[0]))[:nb_slots]
+			if self.max_offpeak_price is not None:
+				cheapest = [s for s in cheapest if s[1] <= self.max_offpeak_price]
+			self._offpeak_cache[day] = {start for start, _ in cheapest}
+		return self._offpeak_cache[day]
 
-	def getOffPeakHoursRanges(self, now=None, attime=None):
+	def get_off_peak_hours_ranges(self, now=None, attime=None):
 		"""
 		Return: off-peak ranges: list of [begin, end, mean price],
 		 contiguous off-peak slots are merged.
 		"""
-		day = self.getTime(now, attime).date()
-		offpeak = self.getOffpeakSlots(now, attime)
+		day = self.get_time(now, attime).date()
+		offpeak = self.get_offpeak_slots(now, attime)
 		ranges = []
 		last = None
-		for rng in self.getHoursRanges(now, attime).ranges:
-			hour, minute, second = rng[0].toHourMinSec()
+		for rng in self.get_hours_ranges(now, attime).ranges:
+			hour, minute, second = rng[0].to_hour_min_sec()
 			start = datetime.datetime.combine(day, datetime.time(hour, minute, second))
 			if start not in offpeak:
 				last = None
@@ -212,23 +212,23 @@ class FlexibleContract(GenericContract):
 				ranges.append(last)
 		return [[b, e, statistics.mean(prices)] for b, e, _, prices in ranges]
 
-	def getPeakPrice(self, now=None, attime=None):
-		return max(r[2] for r in self.getHoursRanges(now, attime).ranges)
+	def get_peak_price(self, now=None, attime=None):
+		return max(r[2] for r in self.get_hours_ranges(now, attime).ranges)
 
-	def getOffPeakPrice(self, now=None, attime=None):
-		return min(r[2] for r in self.getHoursRanges(now, attime).ranges)
+	def get_off_peak_price(self, now=None, attime=None):
+		return min(r[2] for r in self.get_hours_ranges(now, attime).ranges)
 
-	def inOffpeakRange(self, now=None, attime=None, useCache=True):
+	def in_offpeak_range(self, now=None, attime=None, use_cache=True):
 		"""
 		Return: True if 'attime' is in one of getOffpeakSlots().
 		"""
-		del useCache
-		mytime = self.getTime(now, attime)
-		data = self._getDaySlots(now, mytime.date())
+		del use_cache
+		mytime = self.get_time(now, attime)
+		data = self._get_day_slots(now, mytime.date())
 		if data is None:
 			return False
 		slots, duration = data
-		offpeak = self.getOffpeakSlots(now, mytime)
+		offpeak = self.get_offpeak_slots(now, mytime)
 		for start, _ in slots:
 			if start <= mytime < start + duration:
 				return start in offpeak

@@ -20,7 +20,7 @@ from openhems.modules.network.feedback_switch import FeedbackSwitch
 from openhems.modules.network import Network, Switch
 from openhems.modules.persistence import OptimizationRun
 from openhems.modules.planner import (
-	Need, HistoryProfile, buildSlots, trimSlots, makePlan
+	Need, HistoryProfile, build_slots, trim_slots, make_plan
 )
 from openhems.modules.util import ConfigurationManager
 from .energy_strategy import EnergyStrategy
@@ -39,20 +39,20 @@ class PlannerStrategy(EnergyStrategy):
 	"""
 
 	def __init__(self, mylogger, network: Network,
-			configurationGlobal:ConfigurationManager, configurationStrategy:dict,
-			*, strategyId:str="planner"):
-		del configurationGlobal
+			configuration_global:ConfigurationManager, configurationStrategy:dict,
+			*, strategy_id:str="planner"):
+		del configuration_global
 		freq = int(configurationStrategy.get("freq") or 15)
-		super().__init__(strategyId, network, mylogger, evalFrequency=freq)
-		self.slotMinutes = int(configurationStrategy.get("slot") or 30)
-		self.horizonHours = float(configurationStrategy.get("horizonHours") or 24)
-		startPenalty = configurationStrategy.get("startPenalty")
-		self.startPenalty = 0.001 if startPenalty is None else float(startPenalty) # 0 is valid
-		self.historyDays = int(configurationStrategy.get("historyDays") or 7)
+		super().__init__(strategy_id, network, mylogger, eval_frequency=freq)
+		self.slot_minutes = int(configurationStrategy.get("slot") or 30)
+		self.horizon_hours = float(configurationStrategy.get("horizonHours") or 24)
+		start_penalty = configurationStrategy.get("startPenalty")
+		self.start_penalty = 0.001 if start_penalty is None else float(start_penalty) # 0 is valid
+		self.history_days = int(configurationStrategy.get("historyDays") or 7)
 		self.plan = None
-		self._planInputs = None # Inputs of the plan, to not plan again if nothing changed
+		self._plan_inputs = None # Inputs of the plan, to not plan again if nothing changed
 		self.logger.info("PlannerStrategy(freq=%s, slot=%s, horizon=%sh)",
-			freq, self.slotMinutes, self.horizonHours)
+			freq, self.slot_minutes, self.horizon_hours)
 
 	def _repository(self):
 		"""
@@ -61,7 +61,7 @@ class PlannerStrategy(EnergyStrategy):
 		server = getattr(self.network, "server", None)
 		if server is None:
 			return None
-		return server.getBDServer().getRepository()
+		return server.get_bd_server().getRepository()
 
 	def _price(self, function, default):
 		"""
@@ -79,82 +79,82 @@ class PlannerStrategy(EnergyStrategy):
 		return price
 
 	@staticmethod
-	def _isPlannable(node) -> bool:
+	def _is_plannable(node) -> bool:
 		"""
 		Only simple switches : feedback switches (and heating) regulate themselves.
 		"""
 		return isinstance(node, Switch) and not isinstance(node, FeedbackSwitch)
 
-	def _needs(self, now, firstSlotEnd):
+	def _needs(self, now, first_slot_end):
 		"""
 		Scheduled devices, as needs for the planner.
 		"""
 		needs = []
-		for node in self.getNodes():
-			if not self._isPlannable(node) or not node.isScheduled():
+		for node in self.get_nodes():
+			if not self._is_plannable(node) or not node.is_scheduled():
 				continue
-			schedule = node.getSchedule()
+			schedule = node.get_schedule()
 			deadline = schedule.timeout if isinstance(schedule.timeout, datetime.datetime) else None
 			if deadline is not None and deadline<=now:
-				deadline = firstSlotEnd # Late : as soon as possible
-			constraints = node.getConstraints()
-			minRun = constraints.durationConstraint.minOn if constraints is not None else None
-			needs.append(Need(node.id, node.getMaxPower(), schedule.duration, node.getPriority(),
-				deadline, minRun or 0, node.isOn()))
+				deadline = first_slot_end # Late : as soon as possible
+			constraints = node.get_constraints()
+			min_run = constraints.duration_constraint.min_on if constraints is not None else None
+			needs.append(Need(node.id, node.get_max_power(), schedule.duration, node.get_priority(),
+				deadline, min_run or 0, node.is_on()))
 		return needs
 
-	def _liveBase(self):
+	def _live_base(self):
 		"""
 		Power consumed now by what is not switched by OpenHEMS.
 		"""
 		network = self.network
-		devices = sum(node.getCurrentPower() for node in network.getAll("out"))
-		base = network.getCurrentPower("publicpowergrid") + network.getCurrentPower("solarpanel")
+		devices = sum(node.get_current_power() for node in network.get_all("out"))
+		base = network.get_current_power("publicpowergrid") + network.get_current_power("solarpanel")
 		return max(0.0, base - devices)
 
 	@staticmethod
-	def _inputs(now, needs, slots, gridLimit):
+	def _inputs(now, needs, slots, grid_limit):
 		"""
 		What the plan depends on, to know if planning again could give another result.
 		The remaining duration is not part of it: it decreases while a device runs (as planned),
 		 and its real changes are seen by check() (evalForced).
 		 The first slot is usable only while at least half of it is left.
 		"""
-		firstUsable = slots[0].end - max(now, slots[0].start) >= (slots[0].end - slots[0].start) / 2
+		first_usable = slots[0].end - max(now, slots[0].start) >= (slots[0].end - slots[0].start) / 2
 		return (
-			tuple((n.id, n.power, n.priority, n.deadline, n.minRun) for n in needs),
+			tuple((n.id, n.power, n.priority, n.deadline, n.min_run) for n in needs),
 			tuple((slot.start, slot.end, slot.buy, slot.sell) for slot in slots),
-			round(gridLimit), firstUsable)
+			round(grid_limit), first_usable)
 
 	def eval(self):
 		"""
 		Plan the scheduled devices, except if nothing changed since the last plan
 		 (same needs, prices and limits): the plan is kept, nothing is recomputed.
 		"""
-		now = self.evalTime if self.evalTime is not None else datetime.datetime.now()
+		now = self.eval_time if self.eval_time is not None else datetime.datetime.now()
 		started = time.time()
 		network = self.network
-		slots = buildSlots(now, self.horizonHours, self.slotMinutes,
-			self._price(network.getPrice, 0.0), self._price(network.getSellPrice, 0.0))
+		slots = build_slots(now, self.horizon_hours, self.slot_minutes,
+			self._price(network.get_price, 0.0), self._price(network.get_sell_price, 0.0))
 		# Dynamic contracts (EPEX Spot) know the prices of tomorrow only after 13h.
-		slots = trimSlots(slots, network.getKnownPriceUntil(now))
-		gridLimit = network.getMaxPowerProduction("publicpowergrid") \
-			- network.getMarginPower("publicpowergrid")
+		slots = trim_slots(slots, network.get_known_price_until(now))
+		grid_limit = network.get_max_power_production("publicpowergrid") \
+			- network.get_margin_power("publicpowergrid")
 		needs = self._needs(now, slots[0].end)
-		inputs = self._inputs(now, needs, slots, gridLimit)
-		if not self.evalForced and self.plan is not None and inputs==self._planInputs:
+		inputs = self._inputs(now, needs, slots, grid_limit)
+		if not self.eval_forced and self.plan is not None and inputs==self._plan_inputs:
 			self.logger.debug("PlannerStrategy : nothing changed, the plan is kept.")
 			return
-		profile = HistoryProfile(self.slotMinutes).fit(self._repository(), now, self.historyDays)
-		liveBase = self._liveBase()
+		profile = HistoryProfile(self.slot_minutes).fit(self._repository(), now, self.history_days)
+		live_base = self._live_base()
 		for slot in slots:
 			middle = slot.start + (slot.end - slot.start) / 2
 			solar = profile.solar(middle)
 			base = profile.base(middle)
 			slot.solar = solar if solar is not None else 0.0
-			slot.base = base if base is not None else liveBase
-		self.plan = makePlan(now, needs, slots, gridLimit, self.startPenalty)
-		self._planInputs = inputs
+			slot.base = base if base is not None else live_base
+		self.plan = make_plan(now, needs, slots, grid_limit, self.start_penalty)
+		self._plan_inputs = inputs
 		self._log(needs)
 		self._record(now, started)
 
@@ -183,28 +183,28 @@ class PlannerStrategy(EnergyStrategy):
 		# pylint: disable=broad-exception-caught
 		try:
 			repository.save_optimization(OptimizationRun(
-				None, now, now, self.strategyId,
+				None, now, now, self.strategy_id,
 				int((time.time() - started) * 1000), self.plan.cost))
 		except Exception as e:
 			self.logger.debug("PlannerStrategy : fail to record the plan : %s", e)
 
-	def getPlannedPeriods(self, now):
+	def get_planned_periods(self, now):
 		"""
 		Periods of the current plan (See EnergyStrategy.getPlannedPeriods()).
 		"""
 		if self.plan is None:
 			return []
-		return [(nodeId, max(start, now), end)
-			for nodeId in self.plan.nodes
-			for start, end in self.plan.periods(nodeId) if end>now]
+		return [(node_id, max(start, now), end)
+			for node_id in self.plan.nodes
+			for start, end in self.plan.periods(node_id) if end>now]
 
-	def apply(self, cycleDuration, now):
+	def apply(self, cycle_duration, now):
 		"""
 		Ask for the state the plan wants now. The arbiter decides.
 		"""
 		if self.plan is None:
-			return cycleDuration
-		for node in self.getNodes():
-			if self._isPlannable(node):
-				self.switchSchedulable(node, self.plan.isOn(node.id, now))
-		return cycleDuration
+			return cycle_duration
+		for node in self.get_nodes():
+			if self._is_plannable(node):
+				self.switch_schedulable(node, self.plan.is_on(node.id, now))
+		return cycle_duration

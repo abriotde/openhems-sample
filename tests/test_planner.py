@@ -15,7 +15,7 @@ import utils
 from utils.fake_ha import ha_config
 from openhems.modules.persistence import SqliteRepository, SampleDB
 from openhems.modules.planner import (
-    Slot, Need, HistoryProfile, buildSlots, trimSlots, selectSlots, makePlan
+    Slot, Need, HistoryProfile, build_slots, trim_slots, select_slots, make_plan
 )
 
 T0 = datetime(2025, 4, 10, 18, 0, 0)
@@ -35,35 +35,35 @@ class TestSelectSlots(unittest.TestCase):
     def test_cheapest(self):
         """The cheapest slots are chosen."""
         costs = [5, 1, 4, 2, 3]
-        self.assertEqual(selectSlots(costs, [True]*5, 2), [1, 3])
+        self.assertEqual(select_slots(costs, [True]*5, 2), [1, 3])
 
     def test_only_allowed(self):
         """Not allowed slots are never chosen."""
         costs = [5, 1, 4, 2, 3]
-        self.assertEqual(selectSlots(costs, [True, False, True, False, True], 2), [2, 4])
+        self.assertEqual(select_slots(costs, [True, False, True, False, True], 2), [2, 4])
 
     def test_not_enough_room(self):
         """If there are not enough slots, all that we can are taken."""
-        self.assertEqual(selectSlots([1, 1, 1], [True, False, True], 3), [0, 2])
+        self.assertEqual(select_slots([1, 1, 1], [True, False, True], 3), [0, 2])
 
     def test_min_run(self):
         """A run can't be shorter than minRun, even if isolated slots are cheaper."""
         costs = [1, 9, 1, 9, 4, 4]
-        self.assertEqual(selectSlots(costs, [True]*6, 2), [0, 2])
-        self.assertEqual(selectSlots(costs, [True]*6, 2, minRun=2), [4, 5])
+        self.assertEqual(select_slots(costs, [True]*6, 2), [0, 2])
+        self.assertEqual(select_slots(costs, [True]*6, 2, min_run=2), [4, 5])
 
     def test_start_penalty(self):
         """A start has a cost : one run of 2 slots is better than 2 runs, if cheap enough."""
         costs = [1, 9, 1, 2, 2]
-        self.assertEqual(selectSlots(costs, [True]*5, 2), [0, 2])  # 2
+        self.assertEqual(select_slots(costs, [True]*5, 2), [0, 2])  # 2
         # Two runs cost 2 + 2 x 1.5 = 5, slots 2 and 3 : 1 + 2 + 1.5 = 4.5
-        self.assertEqual(selectSlots(costs, [True]*5, 2, startPenalty=1.5), [2, 3])
+        self.assertEqual(select_slots(costs, [True]*5, 2, start_penalty=1.5), [2, 3])
 
     def test_already_on_is_not_a_start(self):
         """Continuing a running device doesn't pay the start penalty."""
         costs = [3, 9, 2, 2]
-        self.assertEqual(selectSlots(costs, [True]*4, 1, startPenalty=2), [2])
-        self.assertEqual(selectSlots(costs, [True]*4, 1, startPenalty=2, wasOn=True), [0])
+        self.assertEqual(select_slots(costs, [True]*4, 1, start_penalty=2), [2])
+        self.assertEqual(select_slots(costs, [True]*4, 1, start_penalty=2, was_on=True), [0])
 
 
 class TestMakePlan(unittest.TestCase):
@@ -73,24 +73,24 @@ class TestMakePlan(unittest.TestCase):
         """The car runs the cheapest hours, before its deadline."""
         slots = slots_from([0.2, 0.2, 0.1, 0.1, 0.2, 0.05, 0.05])  # The cheapest are too late
         need = Need("car", 2000, 2 * HOUR, deadline=T0 + timedelta(hours=5))
-        plan = makePlan(T0, [need], slots, gridLimit=5000)
+        plan = make_plan(T0, [need], slots, grid_limit=5000)
         self.assertEqual(plan.periods("car"), [(T0 + timedelta(hours=2), T0 + timedelta(hours=4))])
         self.assertAlmostEqual(plan.cost, 2 * 2 * 0.1)  # 2 kWh/h x 2 h x 0.1
         self.assertEqual(plan.nodes["car"].shortfall, 0)
-        self.assertTrue(plan.isOn("car", T0 + timedelta(hours=2, minutes=30)))
-        self.assertFalse(plan.isOn("car", T0 + timedelta(hours=1)))
-        self.assertFalse(plan.isOn("unknown", T0))
+        self.assertTrue(plan.is_on("car", T0 + timedelta(hours=2, minutes=30)))
+        self.assertFalse(plan.is_on("car", T0 + timedelta(hours=1)))
+        self.assertFalse(plan.is_on("unknown", T0))
 
     def test_same_price_as_soon_as_possible(self):
         """Without price difference, the sooner the better."""
-        plan = makePlan(T0, [Need("car", 2000, HOUR)], slots_from([0.2]*6), gridLimit=5000)
+        plan = make_plan(T0, [Need("car", 2000, HOUR)], slots_from([0.2]*6), grid_limit=5000)
         self.assertEqual(plan.periods("car"), [(T0, T0 + timedelta(hours=1))])
 
     def test_solar_surplus_is_cheaper(self):
         """Solar surplus costs the sell price : the sunny slot wins, even with a higher price."""
         slots = slots_from([0.1, 0.1, 0.2, 0.1], sells=[0.0, 0.0, 0.05, 0.0])
         slots[2].solar = 3000  # 3000 W of sun, nothing else consumed
-        plan = makePlan(T0, [Need("car", 2000, HOUR)], slots, gridLimit=5000)
+        plan = make_plan(T0, [Need("car", 2000, HOUR)], slots, grid_limit=5000)
         self.assertEqual(plan.periods("car"), [(T0 + timedelta(hours=2), T0 + timedelta(hours=3))])
         self.assertAlmostEqual(plan.cost, 2 * 0.05)
 
@@ -99,7 +99,7 @@ class TestMakePlan(unittest.TestCase):
         slots = slots_from([0.2, 0.2, 0.2], sells=[0.0, 0.0, 0.0])
         slots[1].solar = 2000
         needs = [Need("heater", 2000, HOUR, priority=40), Need("car", 2000, HOUR, priority=50)]
-        plan = makePlan(T0, needs, slots, gridLimit=5000)
+        plan = make_plan(T0, needs, slots, grid_limit=5000)
         self.assertEqual(plan.periods("car"), [(T0 + timedelta(hours=1), T0 + timedelta(hours=2))])
         self.assertNotEqual(plan.periods("heater"), plan.periods("car"))  # Sun already used
 
@@ -107,18 +107,18 @@ class TestMakePlan(unittest.TestCase):
         """Devices are planned by priority and never ask more than the grid can supply."""
         slots = slots_from([0.1, 0.2, 0.2, 0.2])
         needs = [Need("heater", 2000, HOUR, priority=40), Need("car", 2000, HOUR, priority=50)]
-        plan = makePlan(T0, needs, slots, gridLimit=3000)
+        plan = make_plan(T0, needs, slots, grid_limit=3000)
         self.assertEqual(plan.periods("car"), [(T0, T0 + timedelta(hours=1))])  # Priority
         self.assertEqual(plan.periods("heater"),
             [(T0 + timedelta(hours=1), T0 + timedelta(hours=2))])
         slots[0].base = 2000  # Others consumers : only 1000 W left in the first slot
-        plan = makePlan(T0, needs, slots, gridLimit=3000)
+        plan = make_plan(T0, needs, slots, grid_limit=3000)
         self.assertNotIn(T0, [start for start, _ in plan.periods("car")])
 
     def test_deadline_too_close(self):
         """If the deadline is too close, plan all we can and say what is missing."""
         need = Need("car", 2000, 3 * HOUR, deadline=T0 + timedelta(hours=2))
-        plan = makePlan(T0, [need], slots_from([0.1]*6), gridLimit=5000)
+        plan = make_plan(T0, [need], slots_from([0.1]*6), grid_limit=5000)
         self.assertEqual(plan.periods("car"), [(T0, T0 + timedelta(hours=2))])
         self.assertEqual(plan.nodes["car"].shortfall, HOUR)
 
@@ -126,16 +126,16 @@ class TestMakePlan(unittest.TestCase):
         """The current slot is usable only if at least half of it is left."""
         slots = slots_from([0.1, 0.2, 0.2])
         need = Need("car", 2000, HOUR)
-        self.assertEqual(makePlan(T0 + timedelta(minutes=20), [need], slots, 5000).periods("car"),
+        self.assertEqual(make_plan(T0 + timedelta(minutes=20), [need], slots, 5000).periods("car"),
             [(T0, T0 + timedelta(hours=1))])
-        self.assertEqual(makePlan(T0 + timedelta(minutes=40), [need], slots, 5000).periods("car"),
+        self.assertEqual(make_plan(T0 + timedelta(minutes=40), [need], slots, 5000).periods("car"),
             [(T0 + timedelta(hours=1), T0 + timedelta(hours=2))])
 
     def test_build_slots(self):
         """Slots are aligned on the clock and priced at their middle."""
         def buy(when):
             return 0.1 if (when.hour>=22 or when.hour<6) else 0.2
-        slots = buildSlots(datetime(2025, 4, 10, 21, 40), 2, 30, buy, lambda t: 0.0)
+        slots = build_slots(datetime(2025, 4, 10, 21, 40), 2, 30, buy, lambda t: 0.0)
         self.assertEqual([s.start for s in slots], [
             datetime(2025, 4, 10, 21, 30), datetime(2025, 4, 10, 22, 0),
             datetime(2025, 4, 10, 22, 30), datetime(2025, 4, 10, 23, 0)])
@@ -152,23 +152,23 @@ class TestDynamicPrices(unittest.TestCase):
             prices[i] = 0.1
         slots = slots_from(prices, minutes=15)
         need = Need("car", 1000, 2 * HOUR)
-        plan = makePlan(T0, [need], slots, gridLimit=5000, startPenalty=0.0)
+        plan = make_plan(T0, [need], slots, grid_limit=5000, start_penalty=0.0)
         quarter = timedelta(minutes=15)
         self.assertEqual(plan.periods("car"), [
             (T0 + quarter, T0 + 3 * quarter), (T0 + 5 * quarter, T0 + 8 * quarter),
             (T0 + 9 * quarter, T0 + 10 * quarter), (T0 + 12 * quarter, T0 + 14 * quarter)])
         self.assertAlmostEqual(plan.cost, 8 * 0.1 * 0.25, places=5)
         # A start penalty groups them if it is worth it
-        grouped = makePlan(T0, [need], slots, gridLimit=5000, startPenalty=1.0)
+        grouped = make_plan(T0, [need], slots, grid_limit=5000, start_penalty=1.0)
         self.assertLess(len(grouped.periods("car")), 4)
 
     def test_trim_unknown_prices(self):
         """Slots after the known prices are removed, but never all of them."""
         slots = slots_from([0.1] * 6, minutes=15)
         known = T0 + timedelta(minutes=50)
-        self.assertEqual(trimSlots(slots, known), slots[:3])
-        self.assertEqual(trimSlots(slots, None), slots)
-        self.assertEqual(trimSlots(slots, T0 - timedelta(hours=1)), slots)
+        self.assertEqual(trim_slots(slots, known), slots[:3])
+        self.assertEqual(trim_slots(slots, None), slots)
+        self.assertEqual(trim_slots(slots, T0 - timedelta(hours=1)), slots)
 
     def test_unknown_tomorrow_is_not_cheap(self):
         """
@@ -176,10 +176,10 @@ class TestDynamicPrices(unittest.TestCase):
         """
         slots = slots_from([0.3, 0.3, 0.3, 0.0, 0.0, 0.0], minutes=60)
         need = Need("car", 1000, HOUR)
-        waiting = makePlan(T0, [need], slots, gridLimit=5000)
+        waiting = make_plan(T0, [need], slots, grid_limit=5000)
         self.assertEqual(waiting.periods("car")[0][0], T0 + timedelta(hours=3))
-        trimmed = trimSlots(slots, T0 + timedelta(hours=3))
-        now = makePlan(T0, [need], trimmed, gridLimit=5000)
+        trimmed = trim_slots(slots, T0 + timedelta(hours=3))
+        now = make_plan(T0, [need], trimmed, grid_limit=5000)
         self.assertEqual(now.periods("car")[0][0], T0)
 
 
@@ -263,7 +263,7 @@ class TestPlannerStrategy(utils.TestStrategy):
         self.assertEqual(strategy.plan.periods("car"), [
             (datetime(2025, 4, 10, 22, 0), datetime(2025, 4, 10, 23, 0))])
         self.assertAlmostEqual(strategy.plan.cost, 0.2, places=5)
-        runs = self.app.server.getBDServer().getRepository().connection.execute(
+        runs = self.app.server.get_bd_server().getRepository().connection.execute(
             "select strategy, score from optimization_run").fetchall()
         self.assertEqual([(r[0], round(r[1], 3)) for r in runs], [("planner", 0.2)])
 
@@ -283,31 +283,31 @@ class TestPlannerStrategy(utils.TestStrategy):
     def test_plan_kept_if_nothing_changed(self):
         """Refreshing without change keeps the plan, a change of need or price plans again."""
         strategy = self.start(T0, freq=15, slot=60)
-        with patch("openhems.modules.energy_strategy.planner_strategy.makePlan",
-                   wraps=makePlan) as planning:
+        with patch("openhems.modules.energy_strategy.planner_strategy.make_plan",
+                   wraps=make_plan) as planning:
             self.set_nodes_values(["car"], scheduled_durations=[HOUR],
                 scheduled_timeout=[datetime(2025, 4, 11, 7, 0)])
             self.loop(now=datetime(2025, 4, 10, 18, 2))
             self.assertEqual(planning.call_count, 1)
             plan = strategy.plan
             # Timer refresh in the same slot, still more than half left: same plan
-            strategy.nextEvalDate = datetime(2025, 4, 10, 18, 0)
+            strategy.next_eval_date = datetime(2025, 4, 10, 18, 0)
             self.loop(now=datetime(2025, 4, 10, 18, 20))
             self.assertEqual(planning.call_count, 1)
             self.assertIs(strategy.plan, plan)
             # 18:40 : less than half of the slot is left, so it is not usable anymore: new plan
-            strategy.nextEvalDate = datetime(2025, 4, 10, 18, 0)
+            strategy.next_eval_date = datetime(2025, 4, 10, 18, 0)
             self.loop(now=datetime(2025, 4, 10, 18, 40))
             self.assertEqual(planning.call_count, 2)
             planning.reset_mock()
             plan = strategy.plan
-            strategy.nextEvalDate = datetime(2025, 4, 10, 18, 0)
+            strategy.next_eval_date = datetime(2025, 4, 10, 18, 0)
             self.loop(now=datetime(2025, 4, 10, 18, 50))
             self.assertEqual(planning.call_count, 0)
             self.assertIs(strategy.plan, plan)
             # The deadline changes
             self.set_nodes_values(["car"], scheduled_timeout=[datetime(2025, 4, 10, 20, 0)])
-            strategy.nextEvalDate = datetime(2025, 4, 10, 18, 0)
+            strategy.next_eval_date = datetime(2025, 4, 10, 18, 0)
             self.loop(now=datetime(2025, 4, 10, 18, 55))
             self.assertEqual(planning.call_count, 1)
             # The duration changes
@@ -327,7 +327,7 @@ class TestPlannerStrategy(utils.TestStrategy):
         self.start(T0)
         self.set_nodes_values(["car"], scheduled_durations=[HOUR])
         self.loop(now=datetime(2025, 4, 10, 22, 0, 30))
-        events = self.app.server.getBDServer().getRepository().get_events(device="car")
+        events = self.app.server.get_bd_server().getRepository().get_events(device="car")
         self.assertEqual([(e.source) for e in events], ["planner"])
 
 

@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 import yaml
-# pylint: disable=wrong-import-position, import-error
+# pylint: disable=wrong-import-position, import-error, duplicate-code
 sys.path.append(str(Path(__file__).parents[0]))
 import utils
 from openhems.modules.network import HomeStateUpdaterException
@@ -110,7 +110,7 @@ class TestDomoticz(utils.TestStrategy):
         self.loop(30)
         self.assertEqual([(c["idx"], c["switchcmd"]) for c in self.domoticz.calls("switchlight")],
                          [("2", "On")])
-        self.check_values(["car"], [1800], isOn=[True])
+        self.check_values(["car"], [1800], is_on=[True])
         self.assertEqual(self.domoticz.auth[0],
                          "Basic " + base64.b64encode(b"user:secret").decode())
         self.assertTrue(self.domoticz.calls("sendnotification"))
@@ -122,14 +122,14 @@ class TestDomoticz(utils.TestStrategy):
         self.set_nodes_values(["car"], scheduled_durations=[3600])
         self.loop(30)
         self.loop(30)
-        self.assertFalse(self.nodes["car"].isOn())
+        self.assertFalse(self.nodes["car"].is_on())
 
     def test_power_returned_to_grid_is_negative(self):
         """P1 meter: power delivered to the grid is substracted."""
         self.start()
         self.domoticz.devices["1"].update({"Usage": "0 Watt", "UsageDeliv": "500 Watt"})
         self.loop(30)
-        self.assertEqual(self.get_network().getCurrentPower(), -500)
+        self.assertEqual(self.get_network().get_current_power(), -500)
 
     def test_sensor_timeout(self):
         """A sensor in timeout raise HomeStateUpdaterException."""

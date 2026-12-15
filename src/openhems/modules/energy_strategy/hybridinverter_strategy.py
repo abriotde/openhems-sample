@@ -25,14 +25,14 @@ class HybridInverterStrategy(SolarBasedStrategy):
 	Disadvantages : 
 	"""
 
-	def __init__(self, strategyId:str, network:Network, geoposition:GeoPosition):
-		super().__init__(strategyId, network, geoposition)
+	def __init__(self, strategy_id:str, network:Network, geoposition:GeoPosition):
+		super().__init__(strategy_id, network, geoposition)
 		logging.getLogger("HybridInverterStrategy")\
 			.error("SolarOnlyProductionStrategy() : TODO")
 		# TODO
 
-	def updateNetwork(self, cycleDuration:int, now=None):
-		del cycleDuration, now
+	def update_network(self, cycle_duration:int, now=None):
+		del cycle_duration, now
 		logging.getLogger("HybridInverterStrategy")\
 			.error("SolarOnlyProductionStrategy.updateNetwork() : TODO")
 		# TODO

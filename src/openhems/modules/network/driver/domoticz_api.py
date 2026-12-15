@@ -29,7 +29,7 @@ class DomoticzAPI(HomeStateUpdater):
 	def __init__(self, conf:ConfigurationManager) -> None:
 		super().__init__(conf)
 		url = conf.get("api.url").rstrip("/")
-		self.apiUrl = url.removesuffix("/json.htm") + "/json.htm"
+		self.api_url = url.removesuffix("/json.htm") + "/json.htm"
 		# Without user/password nor token, Domoticz must trust our network.
 		self.username = conf.get("api.username")
 		self.password = conf.get("api.password")
@@ -37,21 +37,21 @@ class DomoticzAPI(HomeStateUpdater):
 		self.devices = {} # idx => device
 		self.names = {} # name => list of idx
 
-	def initNetwork(self, network):
+	def init_network(self, network):
 		"""
 		Get all devices known by Domoticz
 		"""
-		self.devices = self._fetchAll()
+		self.devices = self._fetch_all()
 		self.names = {}
 		for idx, device in self.devices.items():
 			self.names.setdefault(device.get("Name"), []).append(idx)
 		self.network = network
 
-	def _fetchAll(self) -> dict:
+	def _fetch_all(self) -> dict:
 		"""
 		Return all used devices, indexed by idx.
 		"""
-		response = self.callAPI("getdevices",
+		response = self.call_api("getdevices",
 			{"filter": "all", "used": "true", "displayhidden": "1"})
 		if response.get("status") != "OK":
 			raise ConfigurationException(
@@ -78,13 +78,13 @@ class DomoticzAPI(HomeStateUpdater):
 				+", ".join("idx:"+idx for idx in matches))
 		return matches[0] if matches else None
 
-	def _fetchOne(self, deviceId):
-		response = self.callAPI("getdevices", {"rid": deviceId})
+	def _fetch_one(self, device_id):
+		response = self.call_api("getdevices", {"rid": device_id})
 		if response.get("status") == "OK" and response.get("result"):
 			return response["result"][0]
 		return None
 
-	def _readValue(self, device, typename):
+	def _read_value(self, device, typename):
 		"""
 		Extract from a Domoticz device the value according to the expected type.
 		Domoticz return values with units, and not always on the same key.
@@ -97,38 +97,38 @@ class DomoticzAPI(HomeStateUpdater):
 			state = str(device.get("Status", data))
 			if state.lower().startswith("set level"): # Dimmer which is on
 				return True
-			return CastUtililty.toTypeBool(state)
+			return CastUtililty.to_type_bool(state)
 		if typename not in ["int", "float"]:
-			return CastUtililty.toType(typename, data)
+			return CastUtililty.to_type(typename, data)
 		usage = str(device.get("Usage", ""))
 		if usage=="Invalid":
 			raise CastException("'unavailable' (invalid usage)", CastException.UNAVAILABLE)
 		if usage.endswith("Watt"):
 			# Instant power: For energy meters, "Data" is the total energy.
 			# P1 Smart Meter also give the power returned to the grid.
-			value = (self._toNumber(usage)
-				- self._toNumber(device.get("UsageDeliv", "0")))
+			value = (self._to_number(usage)
+				- self._to_number(device.get("UsageDeliv", "0")))
 		elif "Temp" in device:
-			value = self._toNumber(device["Temp"])
+			value = self._to_number(device["Temp"])
 		else:
-			value = self._toNumber(data)
-		return CastUtililty.toType(typename, value)
+			value = self._to_number(data)
+		return CastUtililty.to_type(typename, value)
 
-	def listComponents(self):
+	def list_components(self):
 		"""
 		Return Domoticz devices names list (Used by the configuration assistant).
 		Homonyms are returned as "idx:<number>".
 		"""
-		devices = self._fetchAll()
+		devices = self._fetch_all()
 		names = [device.get("Name") for device in devices.values()]
 		return [
 			device.get("Name") if names.count(device.get("Name"))==1 else "idx:"+idx
 			for idx, device in devices.items()
 		]
 
-	def _sendSwitch(self, nameid, isOn):
-		order = "On" if isOn else "Off"
-		response = self.callAPI("switchlight",
+	def _send_switch(self, nameid, is_on):
+		order = "On" if is_on else "Off"
+		response = self.call_api("switchlight",
 			{"idx": self._find(nameid), "switchcmd": order})
 		if response.get("status") != "OK":
 			self.logger.warning("Fail to switch %s '%s' : %s",
@@ -143,13 +143,13 @@ class DomoticzAPI(HomeStateUpdater):
 		title = "Notification from OpenHEMS."
 		try:
 			# Always visible on Domoticz log.
-			self.callAPI("addlogmessage", {"message": title+" "+message})
+			self.call_api("addlogmessage", {"message": title+" "+message})
 			# Sent to notification systems enabled on Domoticz (mail, mobile...)
-			self.callAPI("sendnotification", {"subject": title, "body": message})
+			self.call_api("sendnotification", {"subject": title, "body": message})
 		except HomeStateUpdaterException as e:
 			self.logger.error("Fail to notify : %s", e.message)
 
-	def callAPI(self, command: str, params:dict=None) -> dict:
+	def call_api(self, command: str, params:dict=None) -> dict:
 		"""
 		Call Domoticz JSON API. Return {} if it fail.
 		"""
@@ -162,29 +162,29 @@ class DomoticzAPI(HomeStateUpdater):
 			headers["Authorization"] = "Bearer " + self.token
 		self.logger.debug("callAPI(%s)", params)
 		try:
-			response = requests.get(self.apiUrl, params=params,
+			response = requests.get(self.api_url, params=params,
 				headers=headers, auth=auth, timeout=5 if command=="getdevices" else 15)
 		except (requests.exceptions.ReadTimeout,
 				requests.exceptions.ConnectTimeout,
 				requests.exceptions.ConnectionError) as error:
 			msg = ("Unable to access Domoticz instance, check URL "
-				f": {self.apiUrl} ({command}) : {error}")
+				f": {self.api_url} ({command}) : {error}")
 			self.logger.error(msg)
 			raise HomeStateUpdaterException(msg) from error
 		if response.status_code!=200:
-			errCodeMsg = {
+			err_code_msg = {
 				401 : "Unable to access Domoticz instance, check username/password or token",
 				403 : "Access forbidden by Domoticz, check the rights of the user",
 				404 : "Invalid URL"
 			}
-			errMsg = errCodeMsg.get(response.status_code, "Request Get Error")
-			errMsg = f"{errMsg} ({self.apiUrl}, {command}) : status_code={response.status_code}"
-			self.logger.error(errMsg)
-			self._slowDown()
+			err_msg = err_code_msg.get(response.status_code, "Request Get Error")
+			err_msg = f"{err_msg} ({self.api_url}, {command}) : status_code={response.status_code}"
+			self.logger.error(err_msg)
+			self._slow_down()
 			if command not in NOTIFY_COMMANDS:
-				self.notify("Error callAPI() : "+errMsg)
+				self.notify("Error callAPI() : "+err_msg)
 			return {}
-		self._speedUp()
+		self._speed_up()
 		try:  # Sometimes when there are connection problems we need to catch empty retrieved json
 			return response.json()
 		except (json.decoder.JSONDecodeError, requests.exceptions.JSONDecodeError):

@@ -23,38 +23,38 @@ class FrankContract(FlexibleContract):
 	:param str zone: bidding zone of the EPEX Spot market
 	:param api: EPEX Spot prices provider (default: EpexSpotApi(zone))
 	"""
-	def __init__(self, *, supplyFee=0.019, supplement=0.07, vat=0.2, zone="FR", api=None,
+	def __init__(self, *, supply_fee=0.019, supplement=0.07, vat=0.2, zone="FR", api=None,
 	             **kwargs):
 		super().__init__(**kwargs)
-		self.supplyFee = supplyFee
+		self.supply_fee = supply_fee
 		self.supplement = supplement
 		self.vat = vat
 		self.api = api if api is not None else EpexSpotApi(zone, self.logger)
 
 	def __str__(self):
-		return (f"FrankContract(supplyFee={self.supplyFee}, supplement={self.supplement}, "
-			f"vat={self.vat}, defaultPrice={self.defaultPrice}, sellPrice={self.sellPrice}, "
-			f"offpeakHours={self.offpeakHours}, maxOffpeakPrice={self.maxOffpeakPrice})")
+		return (f"FrankContract(supplyFee={self.supply_fee}, supplement={self.supplement}, "
+			f"vat={self.vat}, defaultPrice={self.default_price}, sellPrice={self.sell_price}, "
+			f"offpeakHours={self.offpeak_hours}, maxOffpeakPrice={self.max_offpeak_price})")
 
 	@staticmethod
-	def fromdict(dictConf, configuration):
+	def fromdict(dict_conf, configuration):
 		"""
 		Parse a configuration dict to create a FrankContract
 		"""
-		keys = (dictConf, configuration, "frank")
+		keys = (dict_conf, configuration, "frank")
 		return FrankContract(
-			supplyFee=FlexibleContract.get("supplyFee", keys, "float"),
+			supply_fee=FlexibleContract.get("supplyFee", keys, "float"),
 			supplement=FlexibleContract.get("supplement", keys, "float"),
 			vat=FlexibleContract.get("vat", keys, "float"),
 			zone=FlexibleContract.get("zone", keys, "str"),
-			**FlexibleContract.extractFlexibleFromDict(dictConf, configuration, "frank")
+			**FlexibleContract.extract_flexible_from_dict(dict_conf, configuration, "frank")
 		)
 
-	def _toPrice(self, spot):
-		return (spot + self.supplyFee + self.supplement) * (1 + self.vat)
+	def _to_price(self, spot):
+		return (spot + self.supply_fee + self.supplement) * (1 + self.vat)
 
-	def getSlots(self, day, now=None):
+	def get_slots(self, day, now=None):
 		"""
 		Return: EPEX Spot slots of the day, with price of the contract (EUR/kWh, VAT included).
 		"""
-		return [(start, self._toPrice(spot)) for start, spot in self.api.getDay(day, now)]
+		return [(start, self._to_price(spot)) for start, spot in self.api.get_day(day, now)]

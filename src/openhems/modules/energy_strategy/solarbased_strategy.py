@@ -19,7 +19,7 @@ class GeoPosition:
 	lon:float
 	alt:float
 
-	def getLatLon(self):
+	def get_lat_lon(self):
 		"""
 		Return array of latitude/longitude. 
 		"""
@@ -32,13 +32,13 @@ class SolarBasedStrategy(EnergyStrategy):
 	:param network: An Network representing the home electricity network
 	:param configurationGlobal: An ConfigurationManager representing the wall application configuration
 	"""
-	def  __init__(self, strategyId, network:Network,
-			configurationGlobal:ConfigurationManager , myLogger=None):
-		super().__init__(strategyId, network, myLogger)
+	def  __init__(self, strategy_id, network:Network,
+			configuration_global:ConfigurationManager , myLogger=None):
+		super().__init__(strategy_id, network, myLogger)
 		self.geoposition = GeoPosition(
-			configurationGlobal.get("localization.latitude"),
-			configurationGlobal.get("localization.longitude"),
-			configurationGlobal.get("localization.altitude")
+			configuration_global.get("localization.latitude"),
+			configuration_global.get("localization.longitude"),
+			configuration_global.get("localization.altitude")
 		)
 		self._nightime = False
 		self._sunrise = datetime.datetime.now() # TODO
@@ -48,11 +48,11 @@ class SolarBasedStrategy(EnergyStrategy):
 		self.location = astral\
 			.LocationInfo('Custom Name', 'My Region', \
 				str(self.timezone), self.geoposition.lat, self.geoposition.lon)
-		self.gridTime = 0
-		self.solarTime = 0
-		self.lastAutonomousRatio = 0
+		self.grid_time = 0
+		self.solar_time = 0
+		self.last_autonomous_ratio = 0
 		# Init self._sunset && self.location before calling isDayTime()
-		self.isDayTime()
+		self.is_day_time()
 
 	# def updateNetwork(self, cycleDuration:int, now=None):
 	# 	"""
@@ -60,15 +60,15 @@ class SolarBasedStrategy(EnergyStrategy):
 	# 	"""
 	# 	return super().updateNetwork(cycleDuration, now)
 
-	def getAutonomousRatio(self):
+	def get_autonomous_ratio(self):
 		"""
 		Get a ratio of autonomy from last 24h.
 		"""
-		if (self.solarTime+self.gridTime)>0:
-			return 100 * self.solarTime / (self.solarTime+self.gridTime)
+		if (self.solar_time+self.grid_time)>0:
+			return 100 * self.solar_time / (self.solar_time+self.grid_time)
 		return 0
 
-	def isDayTime(self, now=None):
+	def is_day_time(self, now=None):
 		"""
 		Return True if it's daytime, else return false if it's nighttime
 		usefull for solar production management
@@ -81,33 +81,33 @@ class SolarBasedStrategy(EnergyStrategy):
 		else:
 			if now>self._sunset:
 				self._nightime = True
-				tomorowDate = datetime.date.today() + datetime.timedelta(days=1)
-				sunParams = sun(self.location.observer, date=tomorowDate)
-				self._sunrise = sunParams['sunrise'].astimezone(self.timezone)
-				self._nightime = sunParams['sunset'].astimezone(self.timezone)
-				self.lastAutonomousRatio = self.getAutonomousRatio()
-				self.solarTime = self.gridTime = 0
+				tomorow_date = datetime.date.today() + datetime.timedelta(days=1)
+				sun_params = sun(self.location.observer, date=tomorow_date)
+				self._sunrise = sun_params['sunrise'].astimezone(self.timezone)
+				self._nightime = sun_params['sunset'].astimezone(self.timezone)
+				self.last_autonomous_ratio = self.get_autonomous_ratio()
+				self.solar_time = self.grid_time = 0
 
-	def itsStressyDay(self):
+	def its_stressy_day(self):
 		"""
 		Return true if we should lack energy today
 		"""
-		return self.lastAutonomousRatio<50 and self.getAutonomousRatio()<50
+		return self.last_autonomous_ratio<50 and self.get_autonomous_ratio()<50
 
-	def switchOnCriticDevices(self, switchOffOthers:bool=False):
+	def switch_on_critic_devices(self, switch_off_others:bool=False):
 		"""
 		Switch on devices witch must start now  to finish on time.
 		If switchOffOthers is true, it will switch off others devices on
 		"""
 		# TODO
 
-	def isOffPeakTime(self):
+	def is_off_peak_time(self):
 		"""
 		@return: True if we are in off-peak time. 
 		If there is none off-peak's return true 
 		(Like we are always on off-peak time, so we  can use electricity
 		 all the time as we want nethermind.)
 		"""
-		hoursRange = self.network.getHoursRanges()
-		inOffpeakRange, _, _ = hoursRange.checkRange()
-		return inOffpeakRange
+		hours_range = self.network.get_hours_ranges()
+		in_offpeak_range, _, _ = hours_range.check_range()
+		return in_offpeak_range

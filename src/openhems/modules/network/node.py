@@ -39,15 +39,15 @@ class DurationConstraint:
 	"""
 	Duration constraint for the appliance.
 	"""
-	minOn: int
-	minOff: int
-	maxOn: int
-	maxOff: int
+	min_on: int
+	min_off: int
+	max_on: int
+	max_off: int
 	def __init__(self, configuration:dict):
-		self.minOn = configuration.get('minDurationOn', None)
-		self.minOff = configuration.get('minDurationOff', None)
-		self.maxOn = configuration.get('maxDurationOn', None)
-		self.maxOff = configuration.get('maxDurationOff', None)
+		self.min_on = configuration.get('minDurationOn', None)
+		self.min_off = configuration.get('minDurationOff', None)
+		self.max_on = configuration.get('maxDurationOn', None)
+		self.max_off = configuration.get('maxDurationOff', None)
 
 class ApplianceConstraints():
 	"""
@@ -55,17 +55,17 @@ class ApplianceConstraints():
 	or before switching on/off.
 	"""
 	def __init__(self, configuration:dict):
-		self.minPower = configuration.get('minPower', None)
-		self.minPowerDelay = configuration.get('minPowerDelay', None)
-		self._minPowerDuration = 0
-		self.maxPower = configuration.get('maxPower', None)
+		self.min_power = configuration.get('minPower', None)
+		self.min_power_delay = configuration.get('minPowerDelay', None)
+		self._min_power_duration = 0
+		self.max_power = configuration.get('maxPower', None)
 		# durations are in seconds
-		self.durationConstraint = DurationConstraint(configuration)
+		self.duration_constraint = DurationConstraint(configuration)
 		self._duration = 0
-		self._isOn = None # Feeder to test if switch is on.
+		self._is_on = None # Feeder to test if switch is on.
 		self.node = None
 
-	def setNode(self, node):
+	def set_node(self, node):
 		"""
 		Set the parent node
 		"""
@@ -79,7 +79,7 @@ class ApplianceConstraints():
 		if network is not None and getattr(network, "arbiter", None) is not None:
 			network.arbiter.force(self.node, on, "constraint", reason)
 		else:
-			self.node.switchOn(on, reason=reason)
+			self.node.switch_on(on, reason=reason)
 
 	def check(self, time:int) -> bool:
 		"""
@@ -88,81 +88,83 @@ class ApplianceConstraints():
 		# logger.debug("ApplianceConstraints.check(%s)", self.node.id)
 		# TODO : need a warning on HA network.notify()?
 		message = f"For node {self.node.name} : "
-		self._isOn = self.node.isOn()
-		if self._isOn and (self.minPower is not None or self.maxPower is not None):
+		self._is_on = self.node.is_on()
+		if self._is_on and (self.min_power is not None or self.max_power is not None):
 			logger.debug("Check power constraints for node %s witch is on ", self.node.name)
-			currentPower = self.node.getCurrentPower()
-			if currentPower is None:
+			current_power = self.node.get_current_power()
+			if current_power is None:
 				logger.error("Unable to get currentPower (None) for node %s.", self.node.name)
 			else:
-				self._checkMinPower(currentPower, time)
-				if self.maxPower is not None and currentPower>self.maxPower:
-					message += f"Offending maxPower ({self.maxPower}) < currentPower ({currentPower})"
+				self._check_min_power(current_power, time)
+				if self.max_power is not None and current_power>self.max_power:
+					message += f"Offending maxPower ({self.max_power}) < currentPower ({current_power})"
 					self._order(False, "Offending maxPower")
 					raise ConstraintsException(message, ConstraintsType.MAX_POWER)
-		if self._isOn:
+		if self._is_on:
 			# logger.debug("Check duration constraints for node %s witch is on", self.node.name)
-			if self.durationConstraint.maxOn is not None and self._duration>self.durationConstraint.maxOn:
+			if (self.duration_constraint.max_on is not None
+				and self._duration>self.duration_constraint.max_on):
 				message += ("Offending maxDurationOn "
-					f"({self.durationConstraint.maxOn}) < currentDuration ({self._duration})")
+					f"({self.duration_constraint.max_on}) < currentDuration ({self._duration})")
 				self._order(False, "Offending maxDurationOn")
 				raise ConstraintsException(message, ConstraintsType.MAX_DURATION_ON)
 		else:
 			# logger.debug("Check duration constraints for node %s witch is off", self.node.name)
-			self._minPowerDuration = 0
-			if self.durationConstraint.maxOff is not None and self._duration>self.durationConstraint.maxOff:
+			self._min_power_duration = 0
+			if (self.duration_constraint.max_off is not None
+				and self._duration>self.duration_constraint.max_off):
 				message += ("Offending maxDurationOff "
-					f"({self.durationConstraint.maxOff}) < currentDuration ({self._duration})")
+					f"({self.duration_constraint.max_off}) < currentDuration ({self._duration})")
 				self._order(True, "Offending maxDurationOff")
 				raise ConstraintsException(message, ConstraintsType.MAX_DURATION_OFF)
 		return True
 
-	def _checkMinPower(self, currentPower, time:int):
+	def _check_min_power(self, current_power, time:int):
 		"""
 		Count time spent under minPower and raise once minPowerDelay is reached.
 		The device stays on: switching it off may offend minDurationOn if it is just starting.
 		"""
-		if self.minPower is None or currentPower>=self.minPower:
-			self._minPowerDuration = 0
+		if self.min_power is None or current_power>=self.min_power:
+			self._min_power_duration = 0
 			return
-		self._minPowerDuration += time
-		if self.isUnderMinPower():
+		self._min_power_duration += time
+		if self.is_under_min_power():
 			# Keep this message constant: NotificationManager uses it to avoid repetitions.
-			message = (f"For node {self.node.name} : Offending minPower ({self.minPower}),"
+			message = (f"For node {self.node.name} : Offending minPower ({self.min_power}),"
 				" device stays on but its remaining time is paused.")
 			raise ConstraintsException(message, ConstraintsType.MIN_POWER)
 		logger.debug("Current power (%s) < minPower (%s) for %s seconds, need %s seconds for alert",
-			currentPower, self.minPower, self._minPowerDuration, self.minPowerDelay)
+			current_power, self.min_power, self._min_power_duration, self.min_power_delay)
 
-	def isUnderMinPower(self) -> bool:
+	def is_under_min_power(self) -> bool:
 		"""
 		Return True if power is under minPower for at least minPowerDelay.
 		"""
-		return (self._minPowerDuration>0
-			and (self.minPowerDelay is None or self._minPowerDuration>=self.minPowerDelay))
+		return (self._min_power_duration>0
+			and (self.min_power_delay is None or self._min_power_duration>=self.min_power_delay))
 
 	def switch(self, on):
 		"""
 		Check durations constraints and reset durations
 		"""
-		if self._isOn:
-			if (self.durationConstraint.minOn is not None \
-				and self._duration<self.durationConstraint.minOn and not on):
+		if self._is_on:
+			if (self.duration_constraint.min_on is not None \
+				and self._duration<self.duration_constraint.min_on and not on):
 				message = ("Offending minDurationOn "
-					f"({self.durationConstraint.minOn}) > currentDuration ({self._duration}).")
+					f"({self.duration_constraint.min_on}) > currentDuration ({self._duration}).")
 				raise ConstraintsException(message, ConstraintsType.MIN_DURATION_ON)
 		else:
-			if (self.durationConstraint.minOff is not None \
-					and self._duration<self.durationConstraint.minOff and on):
+			if (self.duration_constraint.min_off is not None \
+					and self._duration<self.duration_constraint.min_off and on):
 				message = ("Offending minDurationOff "
-					f"({self.durationConstraint.minOff}) > currentDuration ({self._duration}).")
+					f"({self.duration_constraint.min_off}) > currentDuration ({self._duration}).")
 				raise ConstraintsException(message, ConstraintsType.MIN_DURATION_OFF)
-		self._isOn = on
+		self._is_on = on
 		self._duration = 0
-		self._minPowerDuration = 0
+		self._min_power_duration = 0
 		return True
 
-	def decrementTime(self, time:int):
+	def decrement_time(self, time:int):
 		"""
 		Decrease time of schedule and return remaining time.
 		"""
@@ -170,31 +172,31 @@ class ApplianceConstraints():
 		self.check(time)
 
 	def __str__(self):
-		retValue = "ApplianceConstraints("
+		ret_value = "ApplianceConstraints("
 		sep =""
-		if self.minPower is not None:
-			retValue += sep+f"minPower={self.minPower}"
+		if self.min_power is not None:
+			ret_value += sep+f"minPower={self.min_power}"
 			sep=", "
-		if self.maxPower is not None:
-			retValue += sep+f"maxPower={self.maxPower}"
+		if self.max_power is not None:
+			ret_value += sep+f"maxPower={self.max_power}"
 			sep=", "
-		if self.durationConstraint.minOn is not None:
-			retValue += sep+f"minDurationOn={self.durationConstraint.minOn}"
+		if self.duration_constraint.min_on is not None:
+			ret_value += sep+f"minDurationOn={self.duration_constraint.min_on}"
 			sep=", "
-		if self.durationConstraint.minOff is not None:
-			retValue += sep+f"minDurationOff={self.durationConstraint.minOff}"
+		if self.duration_constraint.min_off is not None:
+			ret_value += sep+f"minDurationOff={self.duration_constraint.min_off}"
 			sep=", "
-		if self.durationConstraint.maxOn is not None:
-			retValue += sep+f"maxDurationOn={self.durationConstraint.maxOn}"
+		if self.duration_constraint.max_on is not None:
+			ret_value += sep+f"maxDurationOn={self.duration_constraint.max_on}"
 			sep=", "
-		if self.durationConstraint.maxOff is not None:
-			retValue += sep+f"maxDurationOff={self.durationConstraint.maxOff}"
+		if self.duration_constraint.max_off is not None:
+			ret_value += sep+f"maxDurationOff={self.duration_constraint.max_off}"
 			sep=", "
-		retValue += ")"
-		if self._isOn is not None:
-			retValue += f" _isOn={self._isOn}"
-		retValue += f" for node={self.node.id}"
-		return retValue
+		ret_value += ")"
+		if self._is_on is not None:
+			ret_value += f" _isOn={self._is_on}"
+		ret_value += f" for node={self.node.id}"
+		return ret_value
 
 class OnNodeManager:
 	"""
@@ -205,46 +207,46 @@ class OnNodeManager:
 	"""
 	def __init__(self, node, feeder:Feeder):
 		self._node = node
-		self._isOn:Feeder = feeder
-		self._wasOn:bool = False # Used to detect change of state
-		self._wasOnCycleId:int = -1
+		self._is_on:Feeder = feeder
+		self._was_on:bool = False # Used to detect change of state
+		self._was_on_cycle_id:int = -1
 
-	def getNameId(self):
+	def get_name_id(self):
 		"""
 		Return node nameId from _isOn feeder
 		"""
-		return self._isOn.getNameId()
+		return self._is_on.get_name_id()
 
-	def getValue(self):
+	def get_value(self):
 		"""
 		Return if node is on or off.
 		Detect if .
 		"""
-		retValue = self._isOn.getValue()
-		if retValue!=self._wasOn and self._wasOnCycleId!=self._node.network.getCycleId():
+		ret_value = self._is_on.get_value()
+		if ret_value!=self._was_on and self._was_on_cycle_id!=self._node.network.get_cycle_id():
 			logger.debug(
 				"Node.isOn(%s) = %s witch was not expected : A user manually changed the state.",
-				self._node.id, retValue)
-			self._wasOn = retValue
-			self._wasOnCycleId = self._node.network.getCycleId()
+				self._node.id, ret_value)
+			self._was_on = ret_value
+			self._was_on_cycle_id = self._node.network.get_cycle_id()
 			# pylint: disable=protected-access
-			self._node._recordSwitch(retValue, "State changed outside of OpenHEMS", "external")
-			if retValue:
-				self._node.network.server.registerDecrementTime(self._node, True)
-		return retValue
+			self._node._record_switch(ret_value, "State changed outside of OpenHEMS", "external")
+			if ret_value:
+				self._node.network.server.register_decrement_time(self._node, True)
+		return ret_value
 
-	def setValue(self, value):
+	def set_value(self, value):
 		"""
 		Set node on or off.
 		"""
-		self._isOn.setValue(value)
+		self._is_on.set_value(value)
 
-	def switchOn(self, connect:bool):
+	def switch_on(self, connect:bool):
 		"""
 		Switch on/off the node.
 		"""
-		self._wasOn = connect
-		self._wasOnCycleId = self._node.network.getCycleId()
+		self._was_on = connect
+		self._was_on_cycle_id = self._node.network.get_cycle_id()
 
 class PowerControler:
 	"""
@@ -256,58 +258,58 @@ class PowerControler:
 		self._node = node
 		self._init()
 
-	def getValue(self):
+	def get_value(self):
 		"""
 		Return current wanted controlled power for node with controlable power.
 		!!! Warning maybe we don't get power but an abstract value (like power from 0 to 6). !!!
 		"""
-		value = self._feeder.getValue()
+		value = self._feeder.get_value()
 		return value
 
-	def setValue(self, value):
+	def set_value(self, value):
 		"""
 		Set wanted controlled power for node with controlable power.
 		!!! Warning maybe we don't set power but an abstract value. !!!
 		"""
-		self._feeder.setValue(value)
+		self._feeder.set_value(value)
 
-	def getValues(self):
+	def get_values(self):
 		"""
 		Return possible values for on/off node.
 		"""
 		return self._values
 
-	def update(self, newValue):
+	def update(self, new_value):
 		"""
 		Update current wanted controlled power for node with controlable power.
 		!!! Warning maybe we don't get power but an abstract value (like power from 0 to 6). !!!
 		"""
-		value = self.getValue()
-		power = self.getValues().get(value)
+		value = self.get_value()
+		power = self.get_values().get(value)
 		if power is None:
-			self._values[value] = newValue
-		elif newValue!=value: # Choice the most coherent value
+			self._values[value] = new_value
+		elif new_value!=value: # Choice the most coherent value
 			# pylint: disable=protected-access
-			linkPrev, linkNext, _ = self._values._OrderedDict__map[value]
-			prevValue = self._values[linkPrev[2]]
-			nextValue = self._values[linkNext[2]]
+			link_prev, link_next, _ = self._values._OrderedDict__map[value]
+			prev_value = self._values[link_prev[2]]
+			next_value = self._values[link_next[2]]
 			# check that power values are ordered (like control value)
-			coherent = prevValue<value<nextValue
-			coherentNew = prevValue<newValue<nextValue
-			if coherent and coherentNew:
-				old = max(value-prevValue, nextValue-value)
-				new = max(newValue-prevValue, nextValue-newValue)
+			coherent = prev_value<value<next_value
+			coherent_new = prev_value<new_value<next_value
+			if coherent and coherent_new:
+				old = max(value-prev_value, next_value-value)
+				new = max(new_value-prev_value, next_value-new_value)
 				if new<old:
-					self._values[value] = newValue
+					self._values[value] = new_value
 				# else nothing to do, that was the "best"
 			elif coherent:
 				pass
-			elif coherentNew:
-				self._values[value] = newValue
+			elif coherent_new:
+				self._values[value] = new_value
 			# else: uncoherent values, the error is probably elsewhere
 		return value
 
-	def setNode(self, node):
+	def set_node(self, node):
 		"""
 		Set the parent node
 		"""
@@ -327,81 +329,82 @@ class PowerControler:
 		elif isinstance(self._values, dict):
 			myrange = None
 			step = None
-			controlledPowerValues = {}
+			controlled_power_values = {}
 			for k, v in self._values.items():
 				if k=="range":
 					myrange=v
 				elif k=="step":
 					step=v
 				else:
-					controlledPowerValues[k]=v
+					controlled_power_values[k]=v
 			if (myrange is not None or step is not None) \
-					or len(controlledPowerValues)==0:
+					or len(controlled_power_values)==0:
 				if step is None:
 					step=1
 				if myrange is None:
-					myrange=[0, self._node.getMaxPower()]
+					myrange=[0, self._node.get_max_power()]
 				elif isinstance(myrange, str):
-					myrange = CastUtililty.toTypeList(myrange)
+					myrange = CastUtililty.to_type_list(myrange)
 				keys = range(myrange[0], myrange[1], step)
 				values = [None for _ in keys]
-				controlledPowerValues = controlledPowerValues | dict(zip(keys, values))
-			self._values = OrderedDict(sorted(controlledPowerValues))
+				controlled_power_values = controlled_power_values | dict(zip(keys, values))
+			self._values = OrderedDict(sorted(controlled_power_values))
 
 class Node:
 	"""
 	Represent device of home network
 	"""
 	MAXNUM_CONTROLED_POWER_VALUES = 256
-	def setId(self, haId):
+	def set_id(self, ha_id):
 		"""
 		Set Home-Assistant id
 		"""
-		self.name = haId
-		self.id = haId.strip().replace(" ", "_")
+		self.name = ha_id
+		self.id = ha_id.strip().replace(" ", "_")
 
-	def __init__(self, nameId, currentPower, maxPower, *, isOnFeeder:Feeder=None,
+	def __init__(self, name_id, current_power, max_power, *, is_on_feeder:Feeder=None,
 			  powerController:PowerControler=None, network=None):
 		self.id = ""
-		self.setId(nameId)
+		self.set_id(name_id)
 		self.network = network
 		if powerController is not None:
-			powerController.setNode(self)
-		self._powerController = powerController
+			powerController.set_node(self)
+		self._power_controller = powerController
 		# dict of currentPower from asked controlled power (level).
-		self._currentPower:Feeder = currentPower
-		self._maxPower:Feeder = maxPower
-		self._isOn:OnNodeManager = OnNodeManager(self, isOnFeeder) if isOnFeeder is not None else None
+		self._current_power:Feeder = current_power
+		self._max_power:Feeder = max_power
+		self._is_on:OnNodeManager = (OnNodeManager(self, is_on_feeder)
+			if is_on_feeder is not None else None)
 		# To try predict power. Useless today.
 		# self._previousPower = deque()
 		# Security
-		self._isActivate = True # Can inactivate node for security reasons.
+		self._is_activate = True # Can inactivate node for security reasons.
 		self._constraints = None
 		self.lock = threading.Lock() # Used to avoid concurrency pb on schedule and constraints
 		try: # Test if currentPower is well configured
-			self.getCurrentPower()
+			self.get_current_power()
 		except TypeError as e:
 			raise ConfigurationException(str(e)) from e
 
-	def getNameId(self):
+	def get_name_id(self):
 		"""
 		Return node nameId
 		"""
 		return self.name
 
-	def getFeeder(self, sourceType):
+	def get_feeder(self, source_type):
 		"""
 		:sourceType: Availables are "isOn", "currentPower"
 		"""
-		if sourceType=="currentPower":
-			return self._currentPower
+		if source_type=="currentPower":
+			return self._current_power
 		return None
 
-	def getTime(self):
+	def get_time(self):
 		"""
 		Get current time
 		"""
-		return self.network.getTime()
+		return self.network.get_time()
 
 	# def _setCurrentPower(self, currentPower):
 	# 	"""
@@ -412,27 +415,27 @@ class Node:
 	# 	self._previousPower.append(self._currentPower)
 	# 	self._currentPower = currentPower
 
-	def getCurrentPower(self):
+	def get_current_power(self):
 		"""
 		Get current power 
 		"""
-		currentPower = self._currentPower.getValue()
-		if currentPower is None or not isinstance(currentPower, (int, float)):
-			errorMsg = (f"Invalid currentPower ({currentPower}) for node '{self.id}'. "
+		current_power = self._current_power.get_value()
+		if current_power is None or not isinstance(current_power, (int, float)):
+			error_msg = (f"Invalid currentPower ({current_power}) for node '{self.id}'. "
 			   "Usual causes are Home-Assistant service is not ready (restart latter),"
 			   " or it is a wrong configuration.")
-			logger.error(errorMsg)
-			raise TypeError(errorMsg)
-		if self.isSwitchable() and currentPower!=0 and not self.isOn():
-			logger.warning("'%s' is off but current power=%d", self.id, currentPower)
+			logger.error(error_msg)
+			raise TypeError(error_msg)
+		if self.is_switchable() and current_power!=0 and not self.is_on():
+			logger.warning("'%s' is off but current power=%d", self.id, current_power)
 		# logger.debug("Node.getCurrentPower(%s) = %s", self.id, currentPower)
-		return currentPower
+		return current_power
 
-	def getMaxPower(self):
+	def get_max_power(self):
 		""" 
 		Get max power in Kwh
 		"""
-		return self._maxPower.getValue()
+		return self._max_power.get_value()
 
 	# def _estimateNextPower(self):
 	# 	"""
@@ -465,71 +468,71 @@ class Node:
 	# 		self._currentPower+curDiff,\
 	# 		self._currentPower+abs(maxDiff)]
 
-	def isControlledPower(self):
+	def is_controlled_power(self):
 		"""
 			Return true if this Node can be switch on/off.
 		"""
-		return self._powerController is not None
+		return self._power_controller is not None
 
-	def getControlledPowerValues(self):
+	def get_controlled_power_values(self):
 		"""
 		Get a dict matching possible command with possible power.
 		"""
-		if self._powerController is not None: # Fist call, init values
-			return self._powerController.getValues()
+		if self._power_controller is not None: # Fist call, init values
+			return self._power_controller.get_values()
 		return None
 
 
-	def getControlledPower(self):
+	def get_controlled_power(self):
 		"""
 		Get current wanted controlled power for node with controlable power.
 		!!! Warning maybe we don't get power but an abstract value (like power from 0 to 6). !!!
 		"""
-		if self._powerController is not None:
-			newValue = self.getCurrentPower()
-			return self._powerController.update(newValue)
+		if self._power_controller is not None:
+			new_value = self.get_current_power()
+			return self._power_controller.update(new_value)
 		return None
 
-	def setControlledPower(self, power):
+	def set_controlled_power(self, power):
 		"""
 		Set wanted controlled power for node with controlable power.
 		!!! Warning maybe we don't set power but an abstract value. !!!
 		"""
-		if self._powerController is not None:
-			return self._powerController.setValue(power)
+		if self._power_controller is not None:
+			return self._power_controller.set_value(power)
 		return None
 
-	def setActivate(self, value:bool):
+	def set_activate(self, value:bool):
 		"""
 		Used to inhibate node when it is risking over-load electrical network.
 		"""
-		self._isActivate = value
+		self._is_activate = value
 
-	def isActivate(self):
+	def is_activate(self):
 		"""
 		:return bool: False if node is deactivate due to risk of over-load 
 		 electrical network if we switch on it.
 		"""
-		return self._isActivate
+		return self._is_activate
 
-	def isSwitchable(self):
+	def is_switchable(self):
 		"""
 			Return true if this Node can be switch on/off.
 		"""
-		return self._isOn is not None
+		return self._is_on is not None
 
-	def isOn(self):
+	def is_on(self):
 		"""
 		Return true if the node is not switchable or is switch on.
 		"""
 		# print("Node.isOn(",self.id,")")
-		if self._isOn is None:
+		if self._is_on is None:
 			logger.error("'%s' unable to know if on.", self.id)
 			return False
-		retValue = self._isOn.getValue()
-		return retValue
+		ret_value = self._is_on.get_value()
+		return ret_value
 
-	def _recordSwitch(self, connect:bool, reason:str=None, source:str=None):
+	def _record_switch(self, connect:bool, reason:str=None, source:str=None):
 		"""
 		Record in history that the device has been switched on/off (Never raise).
 		"""
@@ -538,23 +541,23 @@ class Node:
 			return
 		try:
 			if source is None:
-				source = server.getSource()
-			server.getBDServer().raise_event(EventDB(
-				None, server.getTime(), EventType.SWITCH_ON if connect else EventType.SWITCH_OFF,
+				source = server.get_source()
+			server.get_bd_server().raise_event(EventDB(
+				None, server.get_time(), EventType.SWITCH_ON if connect else EventType.SWITCH_OFF,
 				self.id, f"SWITCH({'on' if connect else 'off'})", source, reason))
 		# History is useful but never vital.
 		except Exception as e: # pylint: disable=broad-exception-caught
 			logger.debug("Fail to record switch of '%s' : %s", self.id, e)
 
-	def switchOn(self, connect:bool, register:bool=None, reason:str=None) -> bool:
+	def switch_on(self, connect:bool, register:bool=None, reason:str=None) -> bool:
 		"""
 		May not work if it is impossible (No relay) or if it failed.
 
 		:param reason: Why we switch (Recorded in history, with the strategy who ask).
 		return bool: False if fail to switchOn/switchOff
 		"""
-		if self.isSwitchable() and self._isActivate:
-			constraints = self.getConstraints()
+		if self.is_switchable() and self._is_activate:
+			constraints = self.get_constraints()
 			if constraints is not None:
 				try:
 					constraints.switch(connect)
@@ -562,34 +565,34 @@ class Node:
 					logger.warning("Cancel switch %s '%s' due to constraints : %s",
 						"on" if connect else "off", self.id, e.message)
 					return not connect
-			wasOn = self.isOn()
-			turningOn = connect and not wasOn
-			if turningOn:
-				self.network.getMarginPowerOn() # Compute it before the device is counted as on
-			ok = self.network.networkUpdater.switchOn(connect, self)
-			if turningOn and ok:
-				self.network.reserveMarginPowerOn(self.getMaxPower())
+			was_on = self.is_on()
+			turning_on = connect and not was_on
+			if turning_on:
+				self.network.get_margin_power_on() # Compute it before the device is counted as on
+			ok = self.network.network_updater.switch_on(connect, self)
+			if turning_on and ok:
+				self.network.reserve_margin_power_on(self.get_max_power())
 			if ok==connect:
-				self._isOn.switchOn(ok)
-				if turningOn or (not connect and wasOn):
-					self._recordSwitch(connect, reason)
+				self._is_on.switch_on(ok)
+				if turning_on or (not connect and was_on):
+					self._record_switch(connect, reason)
 			if ok and register is not None:
-				self.network.server.registerDecrementTime(self, register)
+				self.network.server.register_decrement_time(self, register)
 			return ok
 		logger.warning("Try to switchOn/Off a not switchable device : %s", self.id)
 		return connect # Consider node is always on network
 
-	def getConstraints(self):
+	def get_constraints(self):
 		"""
 		Return schedule
 		"""
 		return self._constraints
 
-	def setConstraints(self, constraints:ApplianceConstraints):
+	def set_constraints(self, constraints:ApplianceConstraints):
 		"""
 		Set constraints to the device.
 		"""
 		self._constraints = constraints
 		if constraints is not None:
-			constraints.setNode(self)
+			constraints.set_node(self)
 		return constraints

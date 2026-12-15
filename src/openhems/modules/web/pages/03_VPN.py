@@ -1,7 +1,6 @@
 """
 VPN control page for OpenHEMS web interface:
 """
-#pylint: disable=invalid-name
 
 import streamlit as st  # pylint: disable=E0401
 

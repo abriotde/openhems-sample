@@ -11,7 +11,6 @@ ROOT_DIR = Path(__file__).parents[2]
 # In your openhems/__init__.py
 
 
-# pylint: disable=invalid-name
 
 # or read other metadata:
 class ProjectConfiguration:
@@ -21,7 +20,7 @@ class ProjectConfiguration:
 	Use metadata only if installed.
 	"""
 
-	def __init__(self, openHemsProjectConfPath=None):
+	def __init__(self, open_hems_project_conf_path=None):
 		# In your openhems/__init__.py
 		try:
 			self._mode = 1
@@ -31,32 +30,32 @@ class ProjectConfiguration:
 			# case we run project as standalone
 			# No metadata will be found
 			self._mode = 0
-			conf = self.get_conf_from_pyproject(openHemsProjectConfPath)
+			conf = self.get_conf_from_pyproject(open_hems_project_conf_path)
 			project = conf.get("project", {})
 			self._version = project.get("version",0.3)
 			self._conf = project
 
-	def get_conf_from_pyproject(self, openHemsProjectConfPath):
+	def get_conf_from_pyproject(self, open_hems_project_conf_path):
 		"""
 		Get the project configuration from pyproject.toml file instead of metadata (When not installed)
 		"""
-		openHemsProjectConfPath = Path(__file__)
+		open_hems_project_conf_path = Path(__file__)
 		for path in Path(__file__).parents:
-			openHemsProjectConfPath = path / "pyproject.toml"
-			if openHemsProjectConfPath.is_file():
+			open_hems_project_conf_path = path / "pyproject.toml"
+			if open_hems_project_conf_path.is_file():
 				break
 		else:
 			return {}
-		with openHemsProjectConfPath.open('r', encoding="utf-8") as file:
+		with open_hems_project_conf_path.open('r', encoding="utf-8") as file:
 			return toml.loads(file.read())
 
-	def getVersion(self):
+	def get_version(self):
 		"""
 		Return current project version.
 		"""
 		return self._version
 
-	def getMaintainers(self):
+	def get_maintainers(self):
 		"""
 		Return current project maintainers.
 		"""
@@ -65,7 +64,7 @@ class ProjectConfiguration:
 			return self._conf.get('Maintainer', 'Unknown')
 		return self._conf['maintainers']
 
-	def getUrls(self):
+	def get_urls(self):
 		"""
 		get projects urls
 		"""
@@ -78,19 +77,19 @@ class ProjectConfiguration:
 			return all_urls
 		return self._conf['urls']
 
-	def getConf(self):
+	def get_conf(self):
 		"""
 		get all configurations
 		"""
 		return self._conf
 
-	def getLicence(self):
+	def get_licence(self):
 		"""
 		Get Licence
 		"""
 		return "GPL-3.0-or-later"
 
-	def getContact(self):
+	def get_contact(self):
 		"""
 		Get contact information
 		"""
@@ -98,7 +97,7 @@ class ProjectConfiguration:
 			return self._conf.get('Maintainer-email', 'Unknown')
 		return self._conf['maintainers'][0]['email']
 
-	def getName(self):
+	def get_name(self):
 		"""
 		Get project name
 		"""
