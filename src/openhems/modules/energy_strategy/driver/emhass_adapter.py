@@ -12,27 +12,18 @@ import json
 import sys
 import math
 from pathlib import Path
-import importlib
-# from importlib.metadata import version
 import jinja2
 from jinja2 import Environment, FileSystemLoader
 from openhems.modules.util.configuration_manager import ConfigurationException
-# from packaging.version import Version
 PATH_ROOT = Path(__file__).parents[3]
 PATH_EMHASS = PATH_ROOT / 'emhass/src/'
-emhassModuleSpec = importlib.util.find_spec('emhass')
 logger = logging.getLogger(__name__)
 
-# pylint: disable=condition-evals-to-constant
-if False and emhassModuleSpec is not None:
-	# and Version(version('emhass'))>Version('0.9.0'):
-	# As we can't get EMHASS version, we can't be sure, it's ok
-	# TODO (Error codecov pipeline, fail import package metadata)
-	print("module 'emhass' is installed on version ") # , version('emhass'))
-else:
-	print(os.listdir(PATH_EMHASS))
-	print("module 'emhass' is not installed, Add it from source (",PATH_EMHASS,").")
-	sys.path.append(str(PATH_EMHASS))
+# We always use the EMHASS sources provided with OpenHEMS, because we can't be sure of the version
+# of an installed 'emhass' package (TODO: Error codecov pipeline, fail import package metadata).
+print(os.listdir(PATH_EMHASS))
+print("Use 'emhass' from source (",PATH_EMHASS,").")
+sys.path.append(str(PATH_EMHASS))
 
 # pylint: disable=wrong-import-position, import-error, no-name-in-module
 # Import here because when use local sources, we need first to set this folder in the path

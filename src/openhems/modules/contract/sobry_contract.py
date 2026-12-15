@@ -5,6 +5,7 @@ The SoFlex price follows the EPEX Spot (France day-ahead) market:
 The EPEX Spot forecasts are read with EpexSpotApi.
 """
 from .flexible_contract import FlexibleContract
+from .epex_spot_api import EpexSpotApi
 
 
 class SobryContract(FlexibleContract):
