@@ -142,6 +142,7 @@ class TestMakePlan(unittest.TestCase):
         self.assertEqual([s.buy for s in slots], [0.2, 0.1, 0.1, 0.1])
 
 
+<<<<<<< HEAD
 class TestDynamicPrices(unittest.TestCase):
     """Planning on prices which change every quarter (dynamic contracts)."""
 
@@ -183,6 +184,8 @@ class TestDynamicPrices(unittest.TestCase):
         self.assertEqual(now.periods("car")[0][0], T0)
 
 
+=======
+>>>>>>> dev
 class TestHistoryProfile(unittest.TestCase):
     """Forecast from recorded history."""
 
@@ -262,7 +265,11 @@ class TestPlannerStrategy(utils.TestStrategy):
         self.loop(now=datetime(2025, 4, 10, 18, 0, 30))
         self.assertEqual(strategy.plan.periods("car"), [
             (datetime(2025, 4, 10, 22, 0), datetime(2025, 4, 10, 23, 0))])
+<<<<<<< HEAD
         self.assertAlmostEqual(strategy.plan.cost, 0.2, places=5)
+=======
+        self.assertAlmostEqual(strategy.plan.cost, 0.2)
+>>>>>>> dev
         runs = self.app.server.getBDServer().getRepository().connection.execute(
             "select strategy, score from optimization_run").fetchall()
         self.assertEqual([(r[0], round(r[1], 3)) for r in runs], [("planner", 0.2)])
@@ -280,6 +287,7 @@ class TestPlannerStrategy(utils.TestStrategy):
             self.loop(now=datetime(2025, 4, 10, 18, 20))  # 15 minutes after the plan
             self.assertEqual(evaluation.call_count, 2)
 
+<<<<<<< HEAD
     def test_plan_kept_if_nothing_changed(self):
         """Refreshing without change keeps the plan, a change of need or price plans again."""
         strategy = self.start(T0, freq=15, slot=60)
@@ -315,6 +323,8 @@ class TestPlannerStrategy(utils.TestStrategy):
             self.loop(now=datetime(2025, 4, 10, 18, 56))
             self.assertEqual(planning.call_count, 2)
 
+=======
+>>>>>>> dev
     def test_min_duration_on_makes_one_run(self):
         """With minDurationOn of 1 hour, the car runs in one block of 2 hours."""
         strategy = self.start(T0, constraints={"minDurationOn": HOUR})
