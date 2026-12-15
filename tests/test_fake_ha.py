@@ -155,6 +155,20 @@ class TestFakeHA(utils.TestStrategy):
         self.assertIn("Start OpenHEMS.", msgs)
         self.assertEqual(len(self.ha.calls("notify/send_message")), len(msgs))
 
+    def test_notification_id_is_stable_per_message(self):
+        """The same message replaces its previous notification in HA, not stacks up."""
+        self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))
+        updater = self.get_network().network_updater
+        updater.notify("Same message")
+        updater.notify("Same message")
+        updater.notify("Other message")
+        notifications = {c["message"]: [] for c in self.ha.calls("notify/persistent_notification")}
+        for call in self.ha.calls("notify/persistent_notification"):
+            notifications[call["message"]].append(call["data"]["notification_id"])
+        self.assertEqual(len(set(notifications["Same message"])), 1)
+        self.assertEqual(len(notifications["Same message"]), 2)
+        self.assertNotEqual(notifications["Same message"][0], notifications["Other message"][0])
+
     # T-FAKEHA-7 verifies CFG-F-006, HA-D-001 (401)
     def test_wrong_token_is_a_warning(self):
         """Wrong token: the application still exists, with an explicit warning."""
