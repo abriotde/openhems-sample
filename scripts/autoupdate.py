@@ -23,7 +23,7 @@ from openhems.modules.util.project_configuration import ProjectConfiguration
 postupdateScriptRegexp = re.compile('postupdate-(?P<version>[0-9.]*)\\.py')
 gitCommitIdRegexp = re.compile('^[a-z0-9A-Z]{40}$')
 
-def cmpVersions(a, b):
+def cmp_versions(a, b):
 	"""
 	Function to compare versions numbers (like 1.0.3 and 1.3.0)
 	"""
@@ -40,78 +40,78 @@ class Updater:
 	Updater to update OpenHEMS installation automatically
 	"""
 	@staticmethod
-	def initFromEnv():
+	def init_from_env():
 		"""
 		Init Python variables from OS environment (instead of CLI arguments).
 		"""
 		path = os.environ.get('OPENHEMS_PATH')
 		user = os.environ.get('OPENHEMS_USER', 'root')
 		branch = os.environ.get('OPENHEMS_BRANCH', 'main')
-		tmpDir = Path(os.environ.get('tmpDir', '/tmp'))
-		projectName = "openhems-sample"
-		myupdater = Updater(projectName, path, tmpDir=tmpDir, user=user, branch=branch)
+		tmp_dir = Path(os.environ.get('tmpDir', '/tmp'))
+		project_name = "openhems-sample"
+		myupdater = Updater(project_name, path, tmp_dir=tmp_dir, user=user, branch=branch)
 		# myupdater.addSubmodule("emhass", "lib/emhass", maintainer="davidusb-geek")
 		return myupdater
 
-	def __init__(self, projectName, path, *, tmpDir:Path="/tmp", user="root", branch="main",
+	def __init__(self, project_name, path, *, tmp_dir:Path="/tmp", user="root", branch="main",
 			maintainer='abriotde', subprojects=None):
 		"""
 		If len(branch)>20 we consider it as gitcommit id
 		"""
-		self.projectName = projectName
+		self.project_name = project_name
 		self.path = path
-		if not tmpDir.exists():
-			os.mkdir(tmpDir)
-		self.tmpDir = tmpDir / "autoupdate"
-		if not self.tmpDir.exists():
-			os.mkdir(self.tmpDir)
-		os.chdir(self.tmpDir)
+		if not tmp_dir.exists():
+			os.mkdir(tmp_dir)
+		self.tmp_dir = tmp_dir / "autoupdate"
+		if not self.tmp_dir.exists():
+			os.mkdir(self.tmp_dir)
+		os.chdir(self.tmp_dir)
 		self.user = user
 		self.branch = branch
 		self.maintainer = maintainer
 		self.subprojects = subprojects
-		self.gitHost = "github"
+		self.git_host = "github"
 
-	def getRawUrl(self, path):
+	def get_raw_url(self, path):
 		"""
 		Return url to get raw file.
 		"""
 		url = ""
-		if self.gitHost=="github":
+		if self.git_host=="github":
 			url="https://raw.githubusercontent.com/" \
-				+ self.maintainer+"/"+self.projectName+"/"+self.branch+"/"+path
+				+ self.maintainer+"/"+self.project_name+"/"+self.branch+"/"+path
 		else:
-			print("ERROR : unknown git host : ", self.gitHost
+			print("ERROR : unknown git host : ", self.git_host
 				,". Only 'github' is supported.")
 			sys.exit(1)
 		return url
 
-	def updateFromGitClone(self):
+	def update_from_git_clone(self):
 		"""
 		Git clone in order to get sources.
 		"""
-		tmpRepo = self.tmpDir / self.projectName
-		if not tmpRepo.is_dir():
-			url = self.getGitUrl()
-			print("INFO : Clone ",url," on ",self.tmpDir)
-			git.Repo.clone_from(url, tmpRepo)
-			repo = git.Repo(tmpRepo)
+		tmp_repo = self.tmp_dir / self.project_name
+		if not tmp_repo.is_dir():
+			url = self.get_git_url()
+			print("INFO : Clone ",url," on ",self.tmp_dir)
+			git.Repo.clone_from(url, tmp_repo)
+			repo = git.Repo(tmp_repo)
 		else:
-			repo = git.Repo(tmpRepo)
-			print("INFO : Update git repository ",repo.remotes.origin.url," on ",tmpRepo)
+			repo = git.Repo(tmp_repo)
+			print("INFO : Update git repository ",repo.remotes.origin.url," on ",tmp_repo)
 			repo.remotes.origin.pull()
 		repo.refs.main.checkout()
 		for submodule in repo.submodules:
-			sdir = tmpRepo / submodule.path
+			sdir = tmp_repo / submodule.path
 			if not sdir.is_dir():
 				sdir.mkdir()
 			print("INFO Update ",repr(submodule))
 			submodule.update(init=True, force=True)
 			submodule.module().heads.master.checkout(force=True)
-		self.copyOnProdExcept(tmpRepo)
+		self.copy_on_prod_except(tmp_repo)
 
 
-	def addSubmodule(self, projectName, relativPath, *, tmpDir=None, user="root",
+	def add_submodule(self, project_name, relativ_path, *, tmp_dir=None, user="root",
 			branch="main", maintainer=None, subprojects=None):
 		"""
 		Add a git submodule.
@@ -119,113 +119,113 @@ class Updater:
 		# TODO : find in git submodules and path and branches
 		if maintainer is None:
 			maintainer = self.maintainer
-		if tmpDir is None:
-			tmpDir = self.tmpDir / projectName
-		path = self.path + "/" + relativPath
-		submodule = Updater(projectName, path, tmpDir=tmpDir, user=user, branch=branch
+		if tmp_dir is None:
+			tmp_dir = self.tmp_dir / project_name
+		path = self.path + "/" + relativ_path
+		submodule = Updater(project_name, path, tmp_dir=tmp_dir, user=user, branch=branch
 			, maintainer=maintainer, subprojects=subprojects)
 		if self.subprojects is None:
 			self.subprojects = []
 		self.subprojects.append(submodule)
 
-	def getGitUrl(self):
+	def get_git_url(self):
 		"""
 		Return url for git clone of wall project.
 		"""
-		if self.gitHost=="github":
-			return "https://github.com/"+self.maintainer+"/"+self.projectName+".git"
+		if self.git_host=="github":
+			return "https://github.com/"+self.maintainer+"/"+self.project_name+".git"
 		return ""
 
-	def getZipUrl(self):
+	def get_zip_url(self):
 		"""
 		Return url to get git sources as zip.
 		"""
-		isGitCommitId = gitCommitIdRegexp.match(self.branch)
-		if self.gitHost=="github":
-			suburl = self.branch if isGitCommitId else ("refs/heads/"+self.branch)
+		is_git_commit_id = gitCommitIdRegexp.match(self.branch)
+		if self.git_host=="github":
+			suburl = self.branch if is_git_commit_id else ("refs/heads/"+self.branch)
 			url = "https://codeload.github.com/"\
-				+self.maintainer+"/"+self.projectName+"/zip/"+suburl
+				+self.maintainer+"/"+self.project_name+"/zip/"+suburl
 		else:
-			print("ERROR : unknown git host : ", self.gitHost
+			print("ERROR : unknown git host : ", self.git_host
 				,". Only 'github' is supported.")
 			sys.exit(1)
 		return url
 
-	def postupdate(self, startingVersion, currentVersion):
+	def postupdate(self, starting_version, current_version):
 		"""
 		Run specific script to updates things between 2 versions.
 		"""
 		# print("postupdate(",startingVersion,", ",currentVersion,")")
-		if startingVersion==currentVersion:
+		if starting_version==current_version:
 			return False
-		postupdatePath = self.path+"/scripts/postupdate/"
+		postupdate_path = self.path+"/scripts/postupdate/"
 		versions = []
-		if not os.path.exists(postupdatePath):
+		if not os.path.exists(postupdate_path):
 			return True
-		for f in os.listdir(postupdatePath):
+		for f in os.listdir(postupdate_path):
 			match = postupdateScriptRegexp.match(f)
-			if os.path.isfile(postupdatePath+"/"+f) and match:
+			if os.path.isfile(postupdate_path+"/"+f) and match:
 				versions.append(match["version"])
 			else:
 				print("Skip:",f)
-		cmp_items_py3 = functools.cmp_to_key(cmpVersions)
+		cmp_items_py3 = functools.cmp_to_key(cmp_versions)
 		versions.sort(key=cmp_items_py3)
 		inside = False
 		for version in versions:
 			if not inside:
-				if cmpVersions(startingVersion, version)<0:
+				if cmp_versions(starting_version, version)<0:
 					inside=True
 			else:
-				if cmpVersions(version, currentVersion)>0:
+				if cmp_versions(version, current_version)>0:
 					return True
 			if inside:
 				print("> Run postupdate ",version)
-				modName = "postupdate-"+version
+				mod_name = "postupdate-"+version
 				filepath = self.path+"/scripts/postupdate/"
 				# https://betterstack.com/community/questions/how-to-import-python-module-dynamically/
-				spec = importlib.util.spec_from_file_location(modName, filepath)
+				spec = importlib.util.spec_from_file_location(mod_name, filepath)
 				module = importlib.util.module_from_spec(spec)
 				spec.loader.exec_module(module)
 				module.update()
 		return True
 
-	def updateFromExtract(self):
+	def update_from_extract(self):
 		"""
 		Download and extract new version
 		"""
-		zipfile = self.tmpDir / (self.projectName+"-"+self.branch+".zip")
+		zipfile = self.tmp_dir / (self.project_name+"-"+self.branch+".zip")
 		if os.path.exists(zipfile):
 			os.remove(zipfile)
-		url = self.getZipUrl()
+		url = self.get_zip_url()
 		print("Download ", url)
 		res = requests.get(url, timeout=30)
 		with zipfile.open('wb') as fd:
 			fd.write(res.content)
 			with ZipFile(zipfile, 'r') as zf:
 				print("Extract ", zipfile)
-				zf.extractall(self.tmpDir)
+				zf.extractall(self.tmp_dir)
 				zf.close()
-				return self.copyOnProdFromFileList(
-					self.tmpDir / (self.projectName+"-"+self.branch)
+				return self.copy_on_prod_from_file_list(
+					self.tmp_dir / (self.project_name+"-"+self.branch)
 				)
 		return False
 
-	def copyOnProdFromFileList(self, tmpPath):
+	def copy_on_prod_from_file_list(self, tmp_path):
 		"""
 		Copy on prod a limited filelist.
 		"""
-		print("Copy on prod ", tmpPath, " => ", self.path)
-		path =  tmpPath / 'scripts/files.lst'
-		with path.open('r', encoding="utf-8") as exeList:
-			for file in exeList.readlines():
-				filepath = tmpPath / (file.strip())
+		print("Copy on prod ", tmp_path, " => ", self.path)
+		path =  tmp_path / 'scripts/files.lst'
+		with path.open('r', encoding="utf-8") as exe_list:
+			for file in exe_list.readlines():
+				filepath = tmp_path / (file.strip())
 				if filepath.is_file():
 					print("chmod 755 ", filepath)
 					filepath.chmod(0o755)
 				else:
 					print("ERROR : chmod 755 ", filepath)
 		for subdir in ["src","scripts", "docs", "tests", "pyproject.toml"]:
-			spath = tmpPath / subdir
+			spath = tmp_path / subdir
 			print(" - ",str(spath))
 			if spath.is_dir():
 				ok = os.system('rsync -apzh "'+str(spath)+'" "'+str(self.path)+'/"')
@@ -238,52 +238,52 @@ class Updater:
 			self.subprojects.update()
 		return True
 
-	def copyOnProdDirExcept(self, tmpPath, relativPath=None):
+	def copy_on_prod_dir_except(self, tmp_path, relativ_path=None):
 		"""
 		Copy on prod folder directory except some know files (.git)
 		"""
-		print("Copy on prod repository ",tmpPath," / ",relativPath)
-		if relativPath is None:
-			relativPath = Path('.')
-		origin = tmpPath / relativPath
-		destination = self.path / relativPath
+		print("Copy on prod repository ",tmp_path," / ",relativ_path)
+		if relativ_path is None:
+			relativ_path = Path('.')
+		origin = tmp_path / relativ_path
+		destination = self.path / relativ_path
 		if not destination.is_dir():
 			os.mkdir(destination)
 		for file in os.listdir(origin):
 			if file not in ['.', '..', 'config']  and not file.find('.git'):
 				src = origin / file
 				if src.is_dir():
-					self.copyOnProdDirExcept(tmpPath, relativPath / file)
+					self.copy_on_prod_dir_except(tmp_path, relativ_path / file)
 				else:
-					self.copyOnProdFile(tmpPath, relativPath / file)
+					self.copy_on_prod_file(tmp_path, relativ_path / file)
 
-	def copyOnProdFile(self, tmpPath, relativPath):
+	def copy_on_prod_file(self, tmp_path, relativ_path):
 		"""
 		Copy on prod a single file
 		"""
-		print("Copy on prod file ",tmpPath," / ",relativPath)
-		os.rename(tmpPath / relativPath, self.path / relativPath)
+		print("Copy on prod file ",tmp_path," / ",relativ_path)
+		os.rename(tmp_path / relativ_path, self.path / relativ_path)
 
-	def copyOnProdExcept(self, tmpPath):
+	def copy_on_prod_except(self, tmp_path):
 		"""
 		Copy on prod a directory
 		"""
-		self.copyOnProdDirExcept(tmpPath)
+		self.copy_on_prod_dir_except(tmp_path)
 		return True
 
-	def getCurrentVersion(self):
+	def get_current_version(self):
 		"""
 		Return instaled version number
 		"""
 		conf = ProjectConfiguration()
-		return conf.getVersion()
+		return conf.get_version()
 
-	def getLatestVersion(self):
+	def get_latest_version(self):
 		"""
 		Return last version number available for install
 		"""
-		versionUrl	= self.getRawUrl('/pyproject.toml')
-		res = requests.get(versionUrl, timeout=30)
+		version_url	= self.get_raw_url('/pyproject.toml')
+		res = requests.get(version_url, timeout=30)
 		# print(res," for ",versionUrl)
 		if res.status_code!=200:
 			return None
@@ -295,28 +295,28 @@ class Updater:
 		Check if new versions are availables.
 		"""
 		print("Check for new version")
-		latestVersion = self.getLatestVersion()
-		startingVersion = self.getCurrentVersion()
-		print('Your OpenHEMS version is "'+startingVersion+'"')
-		if latestVersion is None or startingVersion is None:
+		latest_version = self.get_latest_version()
+		starting_version = self.get_current_version()
+		print('Your OpenHEMS version is "'+starting_version+'"')
+		if latest_version is None or starting_version is None:
 			print('Fail. Try later.')
 			return False
-		if startingVersion!=latestVersion:
-			print('New version available ("'+latestVersion+'"). Updating...')
-			ok = self.updateFromExtract()
+		if starting_version!=latest_version:
+			print('New version available ("'+latest_version+'"). Updating...')
+			ok = self.update_from_extract()
 			if not ok:
 				print("ERROR : OpenHEMS/Update : Fail")
 				return False
-			currentVersion = self.getCurrentVersion()
-			self.postupdate(startingVersion, currentVersion)
-			self.restartOpenHEMSServer()
+			current_version = self.get_current_version()
+			self.postupdate(starting_version, current_version)
+			self.restart_open_hems_server()
 			print("Successfully update. Your OpenHEMS version was ",
-				startingVersion," and is now ", currentVersion)
+				starting_version," and is now ", current_version)
 			return True
 		print("No new version available. Nothing more to do.")
 		return True
 
-	def restartOpenHEMSServer(self):
+	def restart_open_hems_server(self):
 		"""
 		Restart OpenHEMS server.
 		"""
@@ -324,7 +324,7 @@ class Updater:
 		time.sleep(3)
 		os.system('systemctl start openhems.service')
 
-updater = Updater.initFromEnv()
+updater = Updater.init_from_env()
 updater.check4update()
 # print("Latest version : "+updater.getLatestVersion())
 # print("Current version : "+updater.getCurrentVersion())

@@ -7,6 +7,8 @@ from .rte_contract import (
 	RTETempoContract, RTEHeuresCreusesContract, RTETarifBleuContract
 )
 from .generic_contract import GenericContract
+from .sobry_contract import SobryContract
+from .frank_contract import FrankContract
 
 
 # pylint: disable=too-few-public-methods
@@ -17,11 +19,11 @@ class Contract:
 	logger = logging.getLogger(__name__)
 
 	@staticmethod
-	def getContract(contractDict, genericConfiguration, networkUpdater):
+	def get_contract(contract_dict, generic_configuration, network_updater):
 		"""
 		Method to return a contract from YAML configuration dict
 		"""
-		classname = contractDict.get("class", None)
+		classname = contract_dict.get("class", None)
 		if classname is None:
 			msg = "Missing mandatory 'class' atribute for contract."
 			raise ConfigurationException(msg)
@@ -32,19 +34,23 @@ class Contract:
 				classname  = classname[:-8]
 			if classname.startswith("rte"):
 				if classname=="rtetempo":
-					contract = RTETempoContract.fromdict(contractDict, genericConfiguration, networkUpdater)
+					contract = RTETempoContract.fromdict(contract_dict, generic_configuration, network_updater)
 				elif classname=="rteheurescreuses":
-					contract = RTEHeuresCreusesContract.fromdict(contractDict, genericConfiguration)
+					contract = RTEHeuresCreusesContract.fromdict(contract_dict, generic_configuration)
 				elif classname=="rtetarifbleu":
-					contract = RTETarifBleuContract.fromdict(contractDict, genericConfiguration)
+					contract = RTETarifBleuContract.fromdict(contract_dict, generic_configuration)
+			elif classname in ("sobry", "sobrysoflex", "soflex"):
+				contract = SobryContract.fromdict(contract_dict, generic_configuration)
+			elif classname in ("frank", "frankenergie", "frankdynamique"):
+				contract = FrankContract.fromdict(contract_dict, generic_configuration)
 			elif classname=="generic":
-				contract = GenericContract.fromdict(contractDict, genericConfiguration)
+				contract = GenericContract.fromdict(contract_dict, generic_configuration)
 			# Contract.logger.info("Contract: %s", contract)
 			return contract
 		except CastException as e:
 			raise ConfigurationException(e.message) from e
 
-	def getPrice(self, now=None):
+	def get_price(self, now=None):
 		"""
 		Return the electrycity cost. Should be overload	
 		"""

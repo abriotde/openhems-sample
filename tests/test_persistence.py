@@ -155,11 +155,11 @@ class TestHistory(utils.TestStrategy):
                 self.init(self.conf(**db), now=NIGHT)
                 name = db.get("path", "openhems.sqlite3")
                 self.assertTrue((Path(self._tmp) / name).exists())
-                self.app.server.getBDServer().close()
+                self.app.server.get_bd_server().close()
 
     def repo(self):
         """The repository used by the server."""
-        return self.app.server.getBDServer().getRepository()
+        return self.app.server.get_bd_server().getRepository()
 
     def test_power_prices_and_decisions(self):
         """Offpeak switches the car on: power, price and the decision are in the DB."""
@@ -247,7 +247,7 @@ class TestHistory(utils.TestStrategy):
                 None, NIGHT - timedelta(seconds=30*i), "car", "switch", 1800.0, True))
         repo.commit()
         full = repo.size()
-        self.app.server.getBDServer()._maxSize = full // 2  # pylint: disable=protected-access
+        self.app.server.get_bd_server()._maxSize = full // 2  # pylint: disable=protected-access
         with self.assertLogs(level="WARNING") as logs:
             self.loop(now=NIGHT+timedelta(days=1))
         self.assertIn("server.db.maxSizeMB", "\n".join(logs.output))

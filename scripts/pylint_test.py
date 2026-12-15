@@ -7,7 +7,6 @@ import re
 import json
 from pathlib import Path
 
-# pylint: disable=invalid-name
 
 pattern_line = re.compile(r"^(.*):([0-9]+):([0-9]+): ([A-Z][0-9][0-9][0-9][0-9]): (.*)")
 snake_case_descr = re.compile(r'.*name "(.*)".* conform to snake_case naming style.*')
@@ -17,7 +16,7 @@ snake_case_conversion_todo = {}
 snake_case_conversion = {}
 SNAKECASE_CONVERSION_FILE = 'pylint_snake_case_conversion.json'
 
-def convert2CamelcaseFile(file, word, snakeCaseWord):
+def convert2_camelcase_file(file, word, snake_case_word):
 	"""
 	Should be used to convert a file to camelcase: CANCELED
 	"""
@@ -29,10 +28,10 @@ def convert2CamelcaseFile(file, word, snakeCaseWord):
 				ok = regex.match(line)
 				if ok:
 					update = True
-					newLine = ok[1]+snakeCaseWord+ok[3]
+					new_line = ok[1]+snake_case_word+ok[3]
 					print("Find '",word,"' in '",file, \
-						"' (\n",line,"\n => \n",newLine,"\n)")
-					filecontent+=newLine
+						"' (\n",line,"\n => \n",new_line,"\n)")
+					filecontent+=new_line
 				else:
 					filecontent+=line
 			if update:
@@ -40,14 +39,14 @@ def convert2CamelcaseFile(file, word, snakeCaseWord):
 					f.write(filecontent)
 	return update
 
-def convert2camelcase(word, snakeCaseWord):
+def convert2camelcase(word, snake_case_word):
 	"""
 	Should be used to convert a specific word to camelcase in all folders: CANCELED
 	"""
 	# TODO ?
-	convert2CamelcaseFile("src/openhems/main.py", word, snakeCaseWord)
+	convert2_camelcase_file("src/openhems/main.py", word, snake_case_word)
 
-def analyzeFolder(folder):
+def analyze_folder(folder):
 	"""
 	Analyze with "pylint" all python gited files
 	"""
@@ -69,12 +68,12 @@ def analyzeFolder(folder):
 				if ok:
 					word = ok[1]
 					if not word in snake_case_conversion:
-						snakeCaseWord = snake_case_transformer.sub('_', word).lower()
-						snake_case_conversion_todo[word] = snakeCaseWord
-						print(word,"=>",snakeCaseWord)
+						snake_case_word = snake_case_transformer.sub('_', word).lower()
+						snake_case_conversion_todo[word] = snake_case_word
+						print(word,"=>",snake_case_word)
 					else:
-						snakeCaseWord = snake_case_conversion[word]
-						print("File:",file,"; Line:",linenb," : ", word,"=>",snakeCaseWord)
+						snake_case_word = snake_case_conversion[word]
+						print("File:",file,"; Line:",linenb," : ", word,"=>",snake_case_word)
 						# convert2camelcase(word, snakeCaseWord)
 				# else: print("ERROR: should be a snake_case prolem: ", description)
 			elif code=="W0511":
@@ -85,7 +84,7 @@ def analyzeFolder(folder):
 		else:
 			print(line)
 
-def initSnakeCaseConversion():
+def init_snake_case_conversion():
 	"""
 	Initialyze the script
 	"""

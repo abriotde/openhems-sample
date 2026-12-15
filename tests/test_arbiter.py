@@ -47,8 +47,8 @@ class TestArbiter(utils.TestStrategy):
 
     def new_cycle(self):
         """Read again the Home-Assistant states (Values are cached by cycle)."""
-        self.app.server._cycleId += 1  # pylint: disable=protected-access
-        self.get_network().updateStates()
+        self.app.server._cycle_id += 1  # pylint: disable=protected-access
+        self.get_network().update_states()
 
     def test_priority_between_strategies(self):
         """The device with the higher priority gets the power margin, whatever the strategy."""
@@ -82,7 +82,7 @@ class TestArbiter(utils.TestStrategy):
         # The opposite order of configuration, the opposite decision.
         self.ha.set_state("switch.car", "on")
         self.new_cycle()
-        network.arbiter.setPrecedence(["second", "first"])
+        network.arbiter.set_precedence(["second", "first"])
         arbiter.submit(car, True, "second")
         arbiter.submit(car, False, "first")
         arbiter.apply()
@@ -104,7 +104,7 @@ class TestArbiter(utils.TestStrategy):
         arbiter = self.start([switch("car", "offpeak", 50)],
             [{"class": "offpeak", "id": "offpeak"}])
         car = self.nodes["car"]
-        car.setActivate(False)
+        car.set_activate(False)
         arbiter.submit(car, True, "offpeak")
         decisions = arbiter.apply()
         self.assertEqual(self.ha.calls("switch/turn_on"), [])
@@ -158,7 +158,7 @@ class TestArbiter(utils.TestStrategy):
         self.start([switch("car", "offpeak", 50)], [{"class": "offpeak", "id": "offpeak"}])
         strategy = self.app.server.strategies[0]
         self.set_nodes_values(["car"], scheduled_durations=[3600])
-        strategy.updateNetwork(30, self._now)
+        strategy.update_network(30, self._now)
         self.assertEqual(self.ha.calls("switch/turn_on"), [])
         self.get_network().arbiter.apply()
         self.assertEqual(self.ha.calls("switch/turn_on"), [{"entity_id": "switch.car"}])
@@ -170,7 +170,7 @@ class TestArbiter(utils.TestStrategy):
         self.ha.base_load = 5000
         self.loop(30)
         self.assertEqual(self.ha.calls("switch/turn_off"), [{"entity_id": "switch.car"}])
-        self.assertFalse(self.nodes["car"].isActivate())
+        self.assertFalse(self.nodes["car"].is_activate())
 
     def test_overload_does_not_reorder_nodes(self):
         """After an overload, the network still gives the switches by decreasing priority."""
@@ -180,7 +180,7 @@ class TestArbiter(utils.TestStrategy):
         self.ha.set_state("switch.heater", "on")
         self.ha.base_load = 5000
         self.loop(30)
-        self.assertEqual([n.id for n in self.get_network().getAll("switch")], ["car", "heater"])
+        self.assertEqual([n.id for n in self.get_network().get_all("switch")], ["car", "heater"])
 
 
 if __name__ == '__main__':

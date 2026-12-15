@@ -48,8 +48,8 @@ class TestFakeHA(utils.TestStrategy):
         self.assertEqual(self.ha.calls("switch/turn_on"), [{"entity_id": "switch.car"}])
         self.assertEqual(self.ha.state("switch.car"), "on")
         self.loop(30)
-        self.check_values(["car"], [1800], isOn=[True])
-        self.assertLess(self.nodes["car"].getSchedule().duration, 3600)
+        self.check_values(["car"], [1800], is_on=[True])
+        self.assertLess(self.nodes["car"].get_schedule().duration, 3600)
 
     # T-FAKEHA-3 verifies STR-F-002 (peak)
     def test_peak_does_not_switch_on(self):
@@ -69,7 +69,7 @@ class TestFakeHA(utils.TestStrategy):
         self.loop(30)
         self.assertEqual(self.ha.calls("switch/turn_off"), [{"entity_id": "switch.car"}])
         self.assertEqual(self.ha.state("switch.car"), "off")
-        self.assertFalse(self.nodes["car"].isActivate())
+        self.assertFalse(self.nodes["car"].is_activate())
 
     # verifies SAF-F-002 (recovery after overload)
     def test_device_is_reactivated_when_overload_is_over(self):
@@ -78,10 +78,10 @@ class TestFakeHA(utils.TestStrategy):
         self.ha.set_state("switch.car", "on")
         self.ha.base_load = 5000
         self.loop(30)
-        self.assertFalse(self.nodes["car"].isActivate())
+        self.assertFalse(self.nodes["car"].is_activate())
         self.ha.base_load = 300  # plenty of margin for the 2000 W car
         self.loop(30)
-        self.assertTrue(self.nodes["car"].isActivate())
+        self.assertTrue(self.nodes["car"].is_activate())
 
     # verifies STR-F-001 (evaluation only when the schedule changes)
     def test_strategy_is_not_reevaluated_every_cycle(self):
@@ -126,8 +126,8 @@ class TestFakeHA(utils.TestStrategy):
         self.ha.set_state("switch.heater", "on")
         network = self.get_network()
         # New cycle (values are cached by cycle) without running the other strategies.
-        self.app.server._cycleId += 1  # pylint: disable=protected-access
-        network.updateStates()
+        self.app.server._cycle_id += 1  # pylint: disable=protected-access
+        network.update_states()
         # Only apply() is tested: EMHASS (and its Home-Assistant) is not needed.
         strategy = EmhassStrategy.__new__(EmhassStrategy)
         # Initialize the base class only. pylint: disable-next=unnecessary-dunder-call
@@ -189,7 +189,7 @@ class TestFakeHA(utils.TestStrategy):
         self.ha.add_switch("car", watts=0)  # battery full: on but draws nothing
         self.init(path, now=datetime(2025, 4, 10, 5, 55, 0))
         self.set_nodes_values(["car"], scheduled_durations=[3600])
-        schedule = self.nodes["car"].getSchedule()
+        schedule = self.nodes["car"].get_schedule()
         for _ in range(4):
             self.loop(30)
         paused = schedule.duration
@@ -229,7 +229,26 @@ class TestFakeHA(utils.TestStrategy):
     def test_list_components(self):
         """listComponents() returns the HA components."""
         self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))
-        self.assertEqual(self.get_network().listComponents(), self.ha.components)
+        self.assertEqual(self.get_network().list_components(), self.ha.components)
+
+    def test_removed_entity_has_no_stale_value(self):
+        """An entity removed from HA raise on use, it's last value is not kept."""
+        self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))
+        del self.ha.states["sensor.car_power"]
+        self.ha._devices.clear()  # pylint: disable=protected-access
+        with patch("time.sleep"), self.assertRaises(HomeStateUpdaterException):
+            self.loop(30)
+            self.nodes["car"].get_current_power()
+
+    def test_unknown_switch_entity_is_a_warning(self):
+        """A typo on 'isOn' doesn't load the node."""
+        path = self.conf()
+        conf = yaml.safe_load(path.read_text(encoding="utf-8"))
+        conf["network"]["nodes"][1]["isOn"] = "switch.cra"
+        path.write_text(yaml.safe_dump(conf), encoding="utf-8")
+        self.init(path, now=datetime(2025, 4, 10, 23, 0, 0))
+        self.assertNotIn("car", self.nodes)
+        self.assertTrue(any("Unknown HomeAssistant device" in w for w in self.app.warnings))
 
 
 if __name__ == '__main__':

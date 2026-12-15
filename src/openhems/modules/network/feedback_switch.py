@@ -47,10 +47,10 @@ class TimeModelization:
 		mymin = min(self._datas[step][0])*0.9
 		mymax = max(self._datas[step][0])*1.1
 		xp = np.linspace(mymin, mymax, 100)
-		plt.plot(xp, self.applyModel(step, xp), c='r')
+		plt.plot(xp, self.apply_model(step, xp), c='r')
 		plt.show()
 
-	def applyModel(self, step, x, model=None):
+	def apply_model(self, step, x, model=None):
 		"""
 		Function 'reverse' of generateModel()
 		"""
@@ -60,13 +60,13 @@ class TimeModelization:
 		degree = len(model)
 		for deg,coef in enumerate(model):
 			p = degree-deg
-			xVals = pow(x, p)
+			x_vals = pow(x, p)
 			# print("applyModel() : ",coef," x ",x,"^",p)
-			value += coef * xVals
+			value += coef * x_vals
 		# print("applyModel(",step,",",x,") : ",value)
 		return value
 
-	def getCost(self, step, model):
+	def get_cost(self, step, model):
 		"""
 		:return: an abstract number representing the cost of a model choice
 		Use the square distance. Greater is the number, worst is the model.
@@ -75,70 +75,70 @@ class TimeModelization:
 		cost = 0
 		datas = self._datas[step]
 		for i,x in enumerate(datas[0]): # For all X
-			y0 = self.applyModel("", x, model=model)
+			y0 = self.apply_model("", x, model=model)
 			y1 = datas[1][i]
 			cost += pow(y0-y1, 2)
 		logger.debug("getCost(%s, %s) : %s", step, model, cost)
 		return cost
 
-	def generateModel(self, step):
+	def generate_model(self, step):
 		"""
 		Here it is a polynomial regression.
 		https://mrmint.fr/regression-polynomiale
 
 		:degree: The degree of final polynom
 		"""
-		lowestCost = 2**32
+		lowest_cost = 2**32
 		for degree in range(1, 5):
 			model = np.poly1d(np.polyfit(self._datas[step][0], self._datas[step][1], degree))
-			cost = self.getCost(step, model)
-			if cost<lowestCost:
+			cost = self.get_cost(step, model)
+			if cost<lowest_cost:
 				self._degree = degree
 				self._model[step] = model
-				lowestCost = cost
+				lowest_cost = cost
 		# TODO : Check for greater _degree if they better fit datas
 		logger.debug("Model : %s", self._model[step])
 		# For DEBUG but mannually self.plot(step)
 
-	def _storeRecord(self, recordList):
+	def _store_record(self, record_list):
 		"""
 		Store a record. But as a record not always start from the same sensor value,
 		we don't always start at '0'.
 		"""
-		datasX = []
-		datasY = []
-		timeStart = recordList[0][0]
-		deltaTime = 0
+		datas_x = []
+		datas_y = []
+		time_start = record_list[0][0]
+		delta_time = 0
 		# Find the "time" i.e. the i to start from.
-		closestDist = 2**32
-		value0 = recordList[0][1]
-		for value1,timeStart1 in self._tmp.items():
+		closest_dist = 2**32
+		value0 = record_list[0][1]
+		for value1,time_start1 in self._tmp.items():
 			dist = pow(value1-value0, 2)
-			if dist<closestDist:
-				deltaTime=timeStart1-timeStart
+			if dist<closest_dist:
+				delta_time=time_start1-time_start
 				# print("deltaTime:",deltaTime, dist, " for value=",value0)
-				closestDist=dist
+				closest_dist=dist
 
-		for time,value in recordList:
-			time += deltaTime
+		for time,value in record_list:
+			time += delta_time
 			if self._tmp.get(value) is None:
 				self._tmp[value] = time
-			datasX.append(time)
-			datasY.append(value)
+			datas_x.append(time)
+			datas_y.append(value)
 		# print("DatasX : ", datasX); print("DatasY : ", datasY)
-		return datasX, datasY
+		return datas_x, datas_y
 
-	def storeDatas(self, step, datas):
+	def store_datas(self, step, datas):
 		"""
 		try remove some latency?
 		Exp datas = [ [(0,0),(1,1),(2,2)],
 					  [(0,1),(1,2),(2, 3),(3,3.5)]]
 		"""
-		datasX = []
-		datasY = []
-		firstRecord = datas[0]
-		first = firstRecord[0][1]
-		last = firstRecord[len(firstRecord)-1][1]
+		datas_x = []
+		datas_y = []
+		first_record = datas[0]
+		first = first_record[0][1]
+		last = first_record[len(first_record)-1][1]
 		self._tmp = {}
 		if first<last:# Growing list
 			# print("growing list")
@@ -146,13 +146,13 @@ class TimeModelization:
 		else: # going down list
 			# print("descending list")
 			datas.sort(reverse=True, key=lambda x: x[0][1]) # Sort record list by first sensor value
-		for recordList in datas:
-			dx, dy = self._storeRecord(recordList)
-			datasX += dx
-			datasY += dy
-		logger.debug("DatasX : %s", datasX)
-		logger.debug("DatasY : %s", datasY)
-		self._datas[step] = (datasY, datasX)
+		for record_list in datas:
+			dx, dy = self._store_record(record_list)
+			datas_x += dx
+			datas_y += dy
+		logger.debug("DatasX : %s", datas_x)
+		logger.debug("DatasY : %s", datas_y)
+		self._datas[step] = (datas_y, datas_x)
 
 # class SpeedModelization:
 # 	"""
@@ -180,20 +180,20 @@ class FeedbackModelizer:
 	def __init__(self, switch, tablename):
 		self._mode = FeedbackModelizer.Mode.EVAL # Mode used to evaluate the characterisctics.
 		self._recorder:Recorder = Recorder(tablename)
-		self._wasOn:bool = switch.isOn()
+		self._was_on:bool = switch.is_on()
 		self.node:Node = switch
 		self._model:TimeModelization = TimeModelization()
 
 	def __del__(self):
 		self._recorder.close()
 
-	def getMode(self) -> Mode:
+	def get_mode(self) -> Mode:
 		"""
 		:return: the current mode of the modelizer.
 		"""
 		return self._mode
 
-	def record(self, sensorValue, now=None):
+	def record(self, sensor_value, now=None):
 		"""
 		Record the sensor value in a database. Used to evaluate the FeedbackSwitch capacities.
 
@@ -201,17 +201,17 @@ class FeedbackModelizer:
 		"""
 		if self._mode != FeedbackModelizer.Mode.RUN:
 			if now is None:
-				now = self.node.network.server.getTime()
-			self._recorder.record(sensorValue, now)
+				now = self.node.network.server.get_time()
+			self._recorder.record(sensor_value, now)
 
 	def switch(self, connect):
 		"""
 		Switch on the device. Add a registration (to get devices caracteristics).
 		"""
-		if self._mode!=FeedbackModelizer.Mode.RUN and self._wasOn!=connect:
-			sensorValue = self.node.getSensorValue()
-			self.record(sensorValue)
-			self._wasOn = connect
+		if self._mode!=FeedbackModelizer.Mode.RUN and self._was_on!=connect:
+			sensor_value = self.node.get_sensor_value()
+			self.record(sensor_value)
+			self._was_on = connect
 			# Determine if we stop EVAL
 			match self._mode:
 				case FeedbackModelizer.Mode.ON:
@@ -226,15 +226,15 @@ class FeedbackModelizer:
 				logger.info("FeedbackModelizer : DB trace : inactivation, use Mode.RUN")
 				if self._mode==FeedbackModelizer.Mode.EVAL:
 					logger.info("FeedbackModelizer : DB trace : analyze datas")
-					self.analyzeDatas()
+					self.analyze_datas()
 				self._mode = FeedbackModelizer.Mode.RUN
 			else: # self._mode==FeedbackModelizer.Mode.EVAL
 				step = "ON" if connect else "OFF"
 				logger.info("FeedbackModelizer : DB trace : new step '%s' (%s)", step, self._recorder.getId())
 				self._recorder.newStep(self.node.id, step)
-				self.record(sensorValue)
+				self.record(sensor_value)
 
-	def getTimeToReach(self, fromValue:float, toValue:float) -> float:
+	def get_time_to_reach(self, from_value:float, to_value:float) -> float:
 		"""
 		Estimate time to switchOn device to go from fromValue to toValue.
 		Use statistics
@@ -243,22 +243,22 @@ class FeedbackModelizer:
 		:toValue float: Value of the sensor at the end
 		:return: time in seconds
 		"""
-		if fromValue==toValue:
+		if from_value==to_value:
 			return 0
-		step = "ON" if fromValue<toValue else "OFF"
-		t0 = self._model.applyModel(step, fromValue)
-		t1 = self._model.applyModel(step, toValue)
+		step = "ON" if from_value<to_value else "OFF"
+		t0 = self._model.apply_model(step, from_value)
+		t1 = self._model.apply_model(step, to_value)
 		return t1-t0
 
-	def analyzeDatas(self):
+	def analyze_datas(self):
 		"""
 		Difficult part ;)
 		"""
 		for step in ["ON", "OFF"]:
 			datas = self._recorder.getDatas(self.node.id, step)
 			# print(datas)
-			self._model.storeDatas(step, datas)
-			self._model.generateModel(step)
+			self._model.store_datas(step, datas)
+			self._model.generate_model(step)
 
 class FeedbackSwitch(Switch):
 	"""
@@ -317,16 +317,16 @@ class FeedbackSwitch(Switch):
 		if sensorFeeder is None:
 			raise ConfigurationException("Declare a FeedbackSwitch() but without seting sensor.")
 		super().__init__(switch,
-			isOnFeeder=switch._isOn, strategyId=switch.strategyId, priority=switch._priority)
+			is_on_feeder=switch._is_on, strategy_id=switch.strategy_id, priority=switch._priority)
 		if targeter is None:
 			minmax = FeedbackSwitch.MinMax(
 				FeedbackSwitch.DEFAULT_MIN, FeedbackSwitch.DEFAULT_MAX, direction)
-			targeter = HoursRanges(outRangeCost=minmax)
+			targeter = HoursRanges(out_range_cost=minmax)
 		elif isinstance(targeter, tuple):
 			minmax = FeedbackSwitch.MinMax(targeter[0],targeter[1], direction)
-			targeter = HoursRanges(outRangeCost=minmax)
+			targeter = HoursRanges(out_range_cost=minmax)
 		elif isinstance(targeter, (float, int)):
-			targeter = HoursRanges(outRangeCost=targeter)
+			targeter = HoursRanges(out_range_cost=targeter)
 		elif not isinstance(targeter, HoursRanges):
 			raise ConfigurationException(
 				"targeter should be a HoursRanges(of tuple) or tuple of 2 int or int.")
@@ -334,35 +334,35 @@ class FeedbackSwitch(Switch):
 		self._sensor:Feeder = sensorFeeder
 		# Offpeak and wanted taget can change during the day.
 		# This allow to wait for the next range
-		self._rangeEnd = datetime.datetime(2024, 5, 28) # First commit date ;)
+		self._range_end = datetime.datetime(2024, 5, 28) # First commit date ;)
 		self._minmax = None # The required min/max value.
 		self._min = None # Current min value. Should be in [self._minmax.min; self._minmax.max[
 		self._max = None # Current max value. Should be in ]self._minmax.min; self._minmax.max]
 		# Represent the direction in witch the sensor value is going when the device is on
 		self._direction:FeedbackSwitch.Direction = direction
-		self._sensorMinStep = 1 # The minimal step between a min and max value
+		self._sensor_min_step = 1 # The minimal step between a min and max value
 		# Variables to store the sensor value (To eval caracteristics)
 		self._model = FeedbackModelizer(self, tablename)
-		self._nextTargets = []
+		self._next_targets = []
 
-	def getFeeder(self, sourceType):
+	def get_feeder(self, source_type):
 		"""
 		:sourceType: Availables are "isOn", "currentPower", "sensor"
 		"""
-		if sourceType=="sensor":
+		if source_type=="sensor":
 			return self._sensor
-		return super().getFeeder(sourceType)
+		return super().get_feeder(source_type)
 
 	def __del__(self):
 		if hasattr(self, '_model'):
 			del self._model
 
-	def switchOn(self, connect, register=None, reason=None):
+	def switch_on(self, connect, register=None, reason=None):
 		"""
 		Switch on the device. Add a registration (to get devices caracteristics).
 		"""
 		self._model.switch(connect)
-		super().switchOn(connect, register, reason)
+		super().switch_on(connect, register, reason)
 		return True
 
 	def check(self) -> bool:
@@ -373,30 +373,30 @@ class FeedbackSwitch(Switch):
 		TODO set a level in constraints to avoid break device:
 			exp: duration<minDurationOn but sensorValue>self._minmax.max
 		"""
-		sensorValue = self._sensor.getValue()
-		now = self.network.server.getTime()
-		self._model.record(sensorValue, now)
-		self.checkTarget(now)
-		if now>self._rangeEnd:
-			self.defineOptimums()
-		retValue = False
-		if sensorValue>self._max:
+		sensor_value = self._sensor.get_value()
+		now = self.network.server.get_time()
+		self._model.record(sensor_value, now)
+		self.check_target(now)
+		if now>self._range_end:
+			self.define_optimums()
+		ret_value = False
+		if sensor_value>self._max:
 			logger.info(
 				"FeedbackSwitch.check() : Switch '%s' due to MAX (%s>%s).",
-				self.id, sensorValue, self._max)
-			retValue = self.network.arbiter.force(
+				self.id, sensor_value, self._max)
+			ret_value = self.network.arbiter.force(
 				self, self._direction==FeedbackSwitch.Direction.DOWN, "feedback", "Sensor over max")
-			retValue = retValue and self._direction==FeedbackSwitch.Direction.DOWN
-		elif sensorValue<self._min:
+			ret_value = ret_value and self._direction==FeedbackSwitch.Direction.DOWN
+		elif sensor_value<self._min:
 			logger.info(
 				"FeedbackSwitch.check() : Switch '%s' due to MIN (%s<%s).",
-				self.id, sensorValue, self._min)
-			retValue = self.network.arbiter.force(
+				self.id, sensor_value, self._min)
+			ret_value = self.network.arbiter.force(
 				self, self._direction==FeedbackSwitch.Direction.UP, "feedback", "Sensor under min")
-			retValue = retValue and self._direction==FeedbackSwitch.Direction.UP
-		return retValue
+			ret_value = ret_value and self._direction==FeedbackSwitch.Direction.UP
+		return ret_value
 
-	def decrementTime(self, time:int=0) -> bool:
+	def decrement_time(self, time:int=0) -> bool:
 		"""
 		Decrease time of schedule and return remaining time.
 		"""
@@ -404,16 +404,16 @@ class FeedbackSwitch(Switch):
 		self.check()
 		return 0
 
-	def isScheduled(self):
+	def is_scheduled(self):
 		return False
 
-	def getMinMaxRange(self):
+	def get_min_max_range(self):
 		"""
 		:return: minmax range of the sensor for current time-slot
 		"""
 		return self._minmax
 
-	def setMinMaxRange(self, mymin=None, mymax=None):
+	def set_min_max_range(self, mymin=None, mymax=None):
 		"""
 		:return: minmax range of the sensor for current time-slot
 		"""
@@ -423,29 +423,29 @@ class FeedbackSwitch(Switch):
 			self._max = mymax
 		assert self._minmax.min<=self._min<self._max<=self._minmax.max
 
-	def setLowestMinMax(self):
+	def set_lowest_min_max(self):
 		"""
 		Set target to use the minimum amount of energy.
 		"""
 		if self._direction==FeedbackSwitch.Direction.UP:
-			self.setMinMaxRange(self._minmax.min, self._minmax.min + 1)
+			self.set_min_max_range(self._minmax.min, self._minmax.min + 1)
 		else:
-			self.setMinMaxRange(self._minmax.max - 1, self._minmax.max)
+			self.set_min_max_range(self._minmax.max - 1, self._minmax.max)
 
-	def setToMin(self):
+	def set_to_min(self):
 		"""
 		Considering we are in a starving energy state
 		"""
 		if self._direction==FeedbackSwitch.Direction.UP:
 			mymin = self._minmax.min
-			mymax = self._minmax.min + self._sensorMinStep
+			mymax = self._minmax.min + self._sensor_min_step
 		else:
-			mymin = self._minmax.max - self._sensorMinStep
+			mymin = self._minmax.max - self._sensor_min_step
 			mymax = self._minmax.max
 		self._min = mymin
 		self._max = mymax
 
-	def setToMax(self, atEnd=True):
+	def set_to_max(self, at_end=True):
 		"""
 		Considering we are in a aboundant energy state
 		Set target to use the maximum amount of energy to use it as "battery"
@@ -454,59 +454,59 @@ class FeedbackSwitch(Switch):
 		 - Else now (With solar panel, we don't know when it will end)
 		"""
 		if self._direction==FeedbackSwitch.Direction.UP:
-			mymin = self._minmax.max - self._sensorMinStep
+			mymin = self._minmax.max - self._sensor_min_step
 			mymax = self._minmax.max
-			fromValue = mymin
-			toValue = mymax
+			from_value = mymin
+			to_value = mymax
 		else:
 			mymin = self._minmax.min
-			mymax = self._minmax.min + self._sensorMinStep
-			fromValue = mymax
-			toValue = mymin
-		if atEnd:
+			mymax = self._minmax.min + self._sensor_min_step
+			from_value = mymax
+			to_value = mymin
+		if at_end:
 			self._min = self._minmax.min
 			self._max = self._minmax.max
-			time = self._model.getTimeToReach(fromValue, toValue)
+			time = self._model.get_time_to_reach(from_value, to_value)
 			time *= 1.1 # a 10% margin
-			reachModeTime = self._rangeEnd - datetime.timedelta(seconds=time)
-			self.addNexTarget(reachModeTime, FeedbackSwitch.MinMax(mymin, mymax))
+			reach_mode_time = self._range_end - datetime.timedelta(seconds=time)
+			self.add_nex_target(reach_mode_time, FeedbackSwitch.MinMax(mymin, mymax))
 		else:
 			self._min = mymin
 			self._max = mymax
 
-	def addNexTarget(self, reachModeTime, minmax):
+	def add_nex_target(self, reach_mode_time, minmax):
 		"""
 		Add a targeting min/max wich occured at reachModeTime
 		"""
-		if self.network.server.getTime()>reachModeTime:
+		if self.network.server.get_time()>reach_mode_time:
 			self._min = minmax.min
 			self._max = minmax.max
 		else:
-			self._nextTargets.append((reachModeTime, minmax))
+			self._next_targets.append((reach_mode_time, minmax))
 			# Sort by reachModeTime
-			self._nextTargets.sort(key=lambda x:x[0])
+			self._next_targets.sort(key=lambda x:x[0])
 
-	def checkTarget(self, now=None):
+	def check_target(self, now=None):
 		"""
 		Check if time elapsed and we reach a target (self._nextTargets).
 		"""
-		if len(self._nextTargets)>0:
-			reachModeTime, minmax = self._nextTargets[0]
+		if len(self._next_targets)>0:
+			reach_mode_time, minmax = self._next_targets[0]
 			if now is None:
-				now = self.network.server.getTime()
-			if now>reachModeTime:
+				now = self.network.server.get_time()
+			if now>reach_mode_time:
 				self._min = minmax.min
 				self._max = minmax.max
-				self._nextTargets.pop(0)
+				self._next_targets.pop(0)
 
 
 
-	def defineOptimums(self):
+	def define_optimums(self):
 		"""
 		define min/max and rangeEnd according to min/max allowed and strategy.
 		"""
-		now = self.network.server.getTime()
-		_, self._rangeEnd, self._minmax = self._targeter.checkRange(now)
+		now = self.network.server.get_time()
+		_, self._range_end, self._minmax = self._targeter.check_range(now)
 		if isinstance(self._minmax, (float, int)):
 			if self._direction==FeedbackSwitch.Direction.UP:
 				mymin = self._minmax
@@ -517,34 +517,34 @@ class FeedbackSwitch(Switch):
 			self._minmax = FeedbackSwitch.MinMax(mymin, mymax, self._direction)
 		self._min = self._minmax.min
 		self._max = self._minmax.max
-		prices = self.network.getHoursRanges()
-		if prices is not None and not prices.isEmpty():
-			_, rangeEnd, cost = prices.checkRange(now)
-			self._rangeEnd = min(rangeEnd, self._rangeEnd)
+		prices = self.network.get_hours_ranges()
+		if prices is not None and not prices.is_empty():
+			_, range_end, cost = prices.check_range(now)
+			self._range_end = min(range_end, self._range_end)
 			mynext = now + datetime.timedelta(seconds=10)
-			_, _, nextCost = prices.checkRange(mynext)
-			if cost<nextCost: # Should switch on on this range
-				self.setLowestMinMax()
-				self.defineOptimumTarget4RangeEnd(cost, nextCost)
+			_, _, next_cost = prices.check_range(mynext)
+			if cost<next_cost: # Should switch on on this range
+				self.set_lowest_min_max()
+				self.define_optimum_target4_range_end(cost, next_cost)
 
-	def defineOptimumTarget4RangeEnd(self, cost, nextCost):
+	def define_optimum_target4_range_end(self, cost, next_cost):
 		"""
 		Set target to use the maximum amount of energy to preserve next range.
 		Default for just offpeak strategy.
 		"""
-		if cost<nextCost:
-			self.setToMax()
+		if cost<next_cost:
+			self.set_to_max()
 
 	def __str__(self):
-		return (f"FeedbackSwitch(name={self.name}, strategy={self.strategyId}, priority={self._priority}"
-			f" currentPower={self._currentPower}, maxPower={self._maxPower}, isOn={self.isOn()},"
+		return (f"FeedbackSwitch(name={self.name}, strategy={self.strategy_id}, priority={self._priority}"
+			f" currentPower={self._current_power}, maxPower={self._max_power}, isOn={self.is_on()},"
 			f" sensor={self._sensor}, targeter={self._targeter}, constraints={self._constraints})")
 
-	def getSensorValue(self):
+	def get_sensor_value(self):
 		"""
 		:return: The value of the feedback sensor.
 		"""
-		return self._sensor.getValue()
+		return self._sensor.get_value()
 
 class HeatingSystem(FeedbackSwitch):
 	"""
@@ -557,6 +557,6 @@ class HeatingSystem(FeedbackSwitch):
 			tablename="HeatingSystem")
 
 	def __str__(self):
-		return (f"HeatingSystem(name={self.name}, strategy={self.strategyId}, priority={self._priority}"
-			f" currentPower={self._currentPower}, maxPower={self._maxPower}, isOn={self.isOn()},"
+		return (f"HeatingSystem(name={self.name}, strategy={self.strategy_id}, priority={self._priority}"
+			f" currentPower={self._current_power}, maxPower={self._max_power}, isOn={self.is_on()},"
 			f" sensor={self._sensor}, targeter={self._targeter}, constraints={self._constraints})")

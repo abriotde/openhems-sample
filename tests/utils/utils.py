@@ -37,10 +37,10 @@ class TestStrategy(unittest.TestCase):
         self._now = now
         if self.app is None or self.app.server is None:
             return None
-        self.app.server.allowSleep = False
-        for node in self.get_network().getAll("out"):
-            logger.info("Node: %s is on:%s", node, node.isOn())
-            self.assertFalse(node.isOn())
+        self.app.server.allow_sleep = False
+        for node in self.get_network().get_all("out"):
+            logger.info("Node: %s is on:%s", node, node.is_on())
+            self.assertFalse(node.is_on())
             self.nodes[node.id] = node
         self.app.server.loop(now)
         print("Network is : ", self.get_network())
@@ -98,31 +98,31 @@ class TestStrategy(unittest.TestCase):
             node = self.nodes.get(node_id)
             if node is not None:
                 if switch_on is not None:
-                    node.switchOn(switch_on[i])
+                    node.switch_on(switch_on[i])
                 if scheduled_durations is not None:
-                    node.getSchedule().duration = scheduled_durations[i]
+                    node.get_schedule().duration = scheduled_durations[i]
                 if scheduled_timeout is not None:
-                    node.getSchedule().timeout = scheduled_timeout[i]
+                    node.get_schedule().timeout = scheduled_timeout[i]
             else:
                 print(f"Node {node_id} not found in nodes")
 
     def check_values(self, nodes_ids, values,* ,
             margin_power=None,
             scheduled_durations=None,
-            isOn=None):
+            is_on=None):
         """
         Check values of nodes
         """
         for i, node_id in enumerate(nodes_ids):
             node = self.nodes.get(node_id)
-            self.assertEqual(node.getCurrentPower(), values[i])
+            self.assertEqual(node.get_current_power(), values[i])
             if scheduled_durations is not None:
-                schedule = node.getSchedule()
+                schedule = node.get_schedule()
                 self.assertEqual(schedule.duration, scheduled_durations[i])
-            if isOn is not None:
-                self.assertEqual(node.isOn(), isOn[i])
+            if is_on is not None:
+                self.assertEqual(node.is_on(), is_on[i])
         if margin_power is not None:
-            self.assertEqual(self.get_network().getMarginPowerOn(), margin_power)
+            self.assertEqual(self.get_network().get_margin_power_on(), margin_power)
 
     def get_network(self):
         """

@@ -1,7 +1,6 @@
 """
 Dashboard web page to see and manage schedule of devices in OpenHEMS.
 """
-#pylint: disable=invalid-name
 
 import sys
 from pathlib import Path
@@ -38,7 +37,7 @@ class OpenHEMSContext:
     logger: logging.Logger
     configurator: ConfigurationManager
     translations: dict
-    vpnDriver: VpnDriver
+    vpn_driver: VpnDriver
     network: HomeStateUpdater = None
 
 def time2seconds(duration:time):
@@ -203,7 +202,7 @@ def manage_schedules_page2(mode=0):
             if not timeout or timeout=="0": # "" when the field is cleared
                 timeout = None
             else:
-                timeout = CastUtililty.toTypeDatetime(timeout).strftime("%Y-%m-%d %H:%M")
+                timeout = CastUtililty.to_type_datetime(timeout).strftime("%Y-%m-%d %H:%M")
             print(" = ", duration, timeout)
             OpenhemsHTTPServer.get_socket_client()\
                 .update_schedule(node_id, duration, timeout)

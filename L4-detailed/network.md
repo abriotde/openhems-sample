@@ -18,11 +18,11 @@ refines: [SAF-F-001, SAF-F-002, SAF-F-004, SAF-F-005, SCH-F-001, SCH-F-003, INT-
 | `solarpanel` | SolarPanel (InOut) | production; its `maxPower` *value used in margin* = its current power |
 | `battery` | Battery (InOut) | currentPower, maxPowerIn (→ `maxPower`), maxPowerOut (→ `minPower`, default −maxPowerIn), levels, efficiencies, capacity |
 | `switch` | OutNode; if `isOn` set → Switch; if `sensor` set → FeedbackSwitch | consumer |
-| other | `ConfigurationException("HomeAssistantAPI.getNodes : Unknown classname '<c>'")` → wrapped (below) | |
+| other | `ConfigurationException("HomeStateUpdater.getNodes : Unknown classname '<c>'")` → wrapped (below) | |
 
 Node construction errors (`ConfigurationException`, `CastException`, `HomeStateUpdaterException`) are caught per node: warning `"Impossible to load <class>(<id>) due to <error>"` is logged and appended to the updater warnings; the node is skipped (SAF-F-008). Node `id` defaults to `node_<i>`; `Node.id` = `id.strip()` with spaces → `_`.
 
-Feeder resolution for a node field `k`: value in node config; if `None` or `''` → `default.node.<class>.<k>`. Then `getFeeder(value, expectedType)`: HA mode: a string equal to a known HA entity id → *SourceFeeder* (cached per core cycle id), else *ConstFeeder* (cast to type). `None` → `ConfigurationException("Argument '<k>' is required for node '<class>'")`; cast `ValueError` → `ConfigurationException("Impossible to convert <k> = '<v>' to type <t> for node '<class>'")`. Fake mode: see HA doc (FAKE-D).
+Feeder resolution for a node field `k`: value in node config; if `None` or `''` → `default.node.<class>.<k>`. Then `getFeeder(value, expectedType)`: HA mode: a string equal to a known HA entity id → *SourceFeeder* (cached per core cycle id), else *ConstFeeder* (cast to type), except a string for a boolean field → `ConfigurationException("Unknown HomeAssistant device '<v>'.")`. `None` → `ConfigurationException("Argument '<k>' is required for node '<class>'")`; cast `ValueError` → `ConfigurationException("Impossible to convert <k> = '<v>' to type <t> for node '<class>'")`. Fake mode: see HA doc (FAKE-D).
 
 Switch options: `priority` (default 50), `strategy` (id; **if absent calls undefined `Network.getDefaultStrategy()`**, F-007), `nbCycleWithoutPowerForOff` (default 1), `condition` (L4 `schedule`), `constraints` (ApplianceConstraints; **defaults file spells the key `constraint`**, F-045), `sensor`/`target` (feedback).
 

@@ -8,7 +8,7 @@ import threading
 from jinja2 import Template
 from openhems.modules.util import CastUtililty, ConfigurationException
 
-# pylint: disable=invalid-name, bad-indentation # Until full migration to snake_case
+# pylint: disable=bad-indentation
 
 class OpenHEMSSchedule:
     """
@@ -32,7 +32,7 @@ class OpenHEMSSchedule:
         """
         Method used when eval(_condition) to get HA value of an HA id.
         """
-        return self.node.network.networkUpdater.getEntityValue(ha_id)
+        return self.node.network.network_updater.get_entity_value(ha_id)
 
     def set_val(self, ha_id, typename="str"):
         """
@@ -40,7 +40,7 @@ class OpenHEMSSchedule:
         Like an __init__()
         """
         if self.node is not None:
-            self.node.network.networkUpdater.registerEntity(ha_id, typename)
+            self.node.network.network_updater.register_entity(ha_id, typename)
             return "self._get_val('"+ha_id+"')"
         raise ConfigurationException(
             f"A node is necessary to register an HA id ({ha_id}, {typename})")
@@ -52,7 +52,7 @@ class OpenHEMSSchedule:
         """
         if condition is not None:
             template = Template(condition)
-            condition = template.render(getVal=self.set_val)
+            condition = template.render(get_val=self.set_val)
         self._condition = condition
         return self._condition
 
@@ -87,9 +87,9 @@ class OpenHEMSSchedule:
         else:
             self.logger.debug("%s (no change)", msg)
         if timeout is not None and not isinstance(timeout, datetime.datetime):
-            timeout = CastUtililty.toTypeDatetime(timeout)
+            timeout = CastUtililty.to_type_datetime(timeout)
         if not isinstance(duration, int):
-            duration = CastUtililty.toTypeInt(duration)
+            duration = CastUtililty.to_type_int(duration)
         with self.lock:
             self.duration = duration
             self.timeout = timeout

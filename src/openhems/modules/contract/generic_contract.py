@@ -13,73 +13,80 @@ class GenericContract:
 	"""
 	logger = logging.getLogger(__name__)
 
-	def __init__(self, hoursRanges=None, defaultPrice=0.0, outRangePrice=0.15, sellPrice=0.0):
-		if hoursRanges is None:
-			self.hoursRanges = HoursRanges([], outRangeCost=defaultPrice)
+	def __init__(self, hours_ranges=None, default_price=0.0, out_range_price=0.15, sell_price=0.0):
+		if hours_ranges is None:
+			self.hours_ranges = HoursRanges([], out_range_cost=default_price)
 		else:
-			self.hoursRanges = HoursRanges(
-				hoursRanges, defaultCost=defaultPrice , outRangeCost=outRangePrice
+			self.hours_ranges = HoursRanges(
+				hours_ranges, default_cost=default_price , out_range_cost=out_range_price
 			)
-		self._inOffpeakRange = None
-		self.sellPrice = sellPrice
-		self.rangeEnd = datetime.datetime.now()
+		self._in_offpeak_range = None
+		self.sell_price = sell_price
+		self.range_end = datetime.datetime.now()
 
 	@staticmethod
-	def fromdict(dictConf, configuration):
+	def fromdict(dict_conf, configuration):
 		"""
 		Parse a configuration dict to create a GenericContract
 		"""
-		hoursRanges, defaultPrice, outRangePrice, sellPrice = \
-			GenericContract.extractFromDict(dictConf, configuration)
-		return GenericContract(hoursRanges, defaultPrice, outRangePrice, sellPrice=sellPrice)
+		hours_ranges, default_price, out_range_price, sell_price = \
+			GenericContract.extract_from_dict(dict_conf, configuration)
+		return GenericContract(hours_ranges, default_price, out_range_price, sell_price=sell_price)
 
 	@staticmethod
-	def extractFromDict(dictConf, configuration):
+	def extract_from_dict(dict_conf, configuration):
 		"""
 		Parse a configuration dict to get key values: 
 		Return tuple of (peakPrice, offpeakPrice, hoursRanges)
 		"""
-		keys = (dictConf, configuration, "generic")
-		defaultPrice = GenericContract.get("defaultPrice", keys, "float")
-		outRangePrice = GenericContract.get("outRangePrice", keys, "float")
-		sellPrice = GenericContract.get("sellPrice", keys, "float")
+		keys = (dict_conf, configuration, "generic")
+		default_price = GenericContract.get("defaultPrice", keys, "float")
+		out_range_price = GenericContract.get("outRangePrice", keys, "float")
+		sell_price = GenericContract.get("sellPrice", keys, "float")
 		# 'hoursRanges' is the historical name of 'offpeakhoursranges' (still accepted).
-		hoursRanges = GenericContract.get("offpeakhoursranges", keys, "list",
+		hours_ranges = GenericContract.get("offpeakhoursranges", keys, "list",
 			aliases=("hoursRanges",))
-		return (hoursRanges, defaultPrice, outRangePrice, sellPrice)
+		return (hours_ranges, default_price, out_range_price, sell_price)
 
-	def getHoursRanges(self, now=None, attime=None):
+	def get_hours_ranges(self, now=None, attime=None):
 		"""
 		Return: hours range as dedicated type
 		"""
 		del now, attime
-		return self.hoursRanges
+		return self.hours_ranges
 
-	def getOffPeakHoursRanges(self, now=None, attime=None):
+	def get_off_peak_hours_ranges(self, now=None, attime=None):
 		"""
 
 		Return: off-peak hours range : list of 2-tuple of Time
 		"""
-		peakPrice = self.getPeakPrice()
+		peak_price = self.get_peak_price()
 		# Filter by cost==peakPrice
-		ranges = list(filter(lambda x: x[2]==peakPrice, self.getHoursRanges(now, attime)))
+		ranges = list(filter(lambda x: x[2]==peak_price, self.get_hours_ranges(now, attime)))
 		return ranges
 
-	def getPeakPrice(self, now=None, attime=None):
+	def get_peak_price(self, now=None, attime=None):
 		"""
 		:return float: the peak-price
 		"""
-		val = max(self.getHoursRanges(now, attime).ranges, key=lambda s: s[2])
+		val = max(self.get_hours_ranges(now, attime).ranges, key=lambda s: s[2])
 		return val[2]
 
-	def getOffPeakPrice(self, now=None, attime=None):
+	def get_off_peak_price(self, now=None, attime=None):
 		"""
 		:return float: the offpeak-price
 		"""
-		val = min(self.getHoursRanges(now, attime).ranges, key=lambda s: s[2])
+		val = min(self.get_hours_ranges(now, attime).ranges, key=lambda s: s[2])
 		return val[2]
 
-	def getTime(self, now=None, attime=None):
+	def get_known_until(self, now=None):
+		"""
+		Return: the datetime until which prices are known (not estimated by a default value).
+		 None if prices are always known, which is the case of fixed prices/off-peak ranges.
+		"""
+		del now
+
+	def get_time(self, now=None, attime=None):
 		"""
 		Get "attime" real value (never None)
 		Consider, that if attime is None, attime=now
@@ -92,7 +99,7 @@ class GenericContract:
 		return attime
 
 
-	def getPrice(self, now=None, attime=None):
+	def get_price(self, now=None, attime=None):
 		"""
 		now: datetime witch represent current time, default is datetime.now(). 
 		 now must never go back further at runtime
@@ -100,10 +107,10 @@ class GenericContract:
 		attime: datetime witch represent time to check price. Default is now.
 		Return: the Kw price at 'now'.
 		"""
-		_, _, cost = self.getHoursRanges(now, attime).checkRange(self.getTime(now, attime))
+		_, _, cost = self.get_hours_ranges(now, attime).check_range(self.get_time(now, attime))
 		return cost
 
-	def getSellPrice(self, now=None, attime=None):
+	def get_sell_price(self, now=None, attime=None):
 		"""
 		now: datetime witch represent current time, default is datetime.now(). 
 		 now must never go back further at runtime
@@ -112,40 +119,40 @@ class GenericContract:
 		Return: the Kw sell cost at 'now'.
 		"""
 		del now, attime
-		return self.sellPrice
+		return self.sell_price
 
 	def __str__(self):
-		return f"GenericContract({self.hoursRanges}, sellPrice={self.sellPrice})"
+		return f"GenericContract({self.hours_ranges}, sellPrice={self.sell_price})"
 
-	def inOffpeakRange(self, now=None, attime=None, useCache=True):
+	def in_offpeak_range(self, now=None, attime=None, use_cache=True):
 		"""
 		Return: True if we are in off-peak range.
 		"""
-		hoursRanges = self.getHoursRanges()
-		if hoursRanges.isEmpty():
+		hours_ranges = self.get_hours_ranges()
+		if hours_ranges.is_empty():
 			return False
-		if not useCache or attime>self.rangeEnd:
-			(inOffpeakRange, rangeEnd, _) = hoursRanges.checkRange(attime)
+		if not use_cache or attime>self.range_end:
+			(in_offpeak_range, range_end, _) = hours_ranges.check_range(attime)
 			if attime==now: # Update cache if not in a futur time
-				self._inOffpeakRange = inOffpeakRange
-				self.rangeEnd = rangeEnd
+				self._in_offpeak_range = in_offpeak_range
+				self.range_end = range_end
 			else:
-				return inOffpeakRange
-		return self._inOffpeakRange
+				return in_offpeak_range
+		return self._in_offpeak_range
 
 	@staticmethod
-	def get(key, keys, defaultType=None, aliases=()):
+	def get(key, keys, default_type=None, aliases=()):
 		"""
 		Function to get default value from configuration if not set in dict configuration
 		Equivalent of HomeStateUpdater._getFeeder()
 		Keys are not case-sensitive in the node configuration (offpeakHoursRanges is
 		 offpeakhoursranges), and 'aliases' are other accepted names for the same key.
 		"""
-		dictConf, configuration, classname = keys
-		lowerConf = {str(k).lower(): v for k, v in dictConf.items()}
+		dict_conf, configuration, classname = keys
+		lower_conf = {str(k).lower(): v for k, v in dict_conf.items()}
 		value = None
 		for name in (key, *aliases):
-			candidate = lowerConf.get(name.lower())
+			candidate = lower_conf.get(name.lower())
 			if candidate is None:
 				continue
 			if value is None:
@@ -156,21 +163,21 @@ class GenericContract:
 				value = candidate
 				break
 		if value is None:
-			baseKey = "default.node.publicpowergrid.contract"
+			base_key = "default.node.publicpowergrid.contract"
 			testkeys = []
 			# Default values use either the given case or lower case.
 			for k in dict.fromkeys((key, key.lower())):
-				testkeys += [baseKey+"."+classname+"."+k, classname+"."+k, k]
+				testkeys += [base_key+"."+classname+"."+k, classname+"."+k, k]
 			for k in testkeys:
-				value = configuration.get(k, defaultType)
+				value = configuration.get(k, default_type)
 				if value is not None:
 					break
 			if value is None:
 				GenericContract.logger.warning(
 					"No default value for %s. Availables are %s",
 					testkeys,
-					configuration.get(baseKey, deepSearch=True)
+					configuration.get(base_key, deepSearch=True)
 				)
-		elif defaultType is not None:
-			value = CastUtililty.toType(defaultType, value)
+		elif default_type is not None:
+			value = CastUtililty.to_type(default_type, value)
 		return value

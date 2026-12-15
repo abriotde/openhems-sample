@@ -221,7 +221,8 @@ module-naming-style=snake_case
 
 # Regular expression matching correct module names. Overrides module-naming-
 # style. If left empty, module names will be checked with the set naming style.
-#module-rgx=
+# Streamlit pages are named like 01_Timeline.py and cannot be renamed.
+module-rgx=[A-Za-z0-9_]+$
 
 # Colon-delimited sets of names that determine each other's naming style when
 # the name regexes allow several styles.

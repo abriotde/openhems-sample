@@ -47,30 +47,30 @@ class TestFeedbackSwitch(utils.TestStrategy):
         # pylint: disable=protected-access
         for i in range(13):
             print(i," : ",pump)
-            self.check_values(nodes_ids, [280], isOn=[True])
+            self.check_values(nodes_ids, [280], is_on=[True])
             self.loop(self.random_dt())
             pump._sensor.value += 1
         print("Reach max : ", pump._sensor.value)
         for i in range(11):
             print(i," : ",pump)
-            self.check_values(nodes_ids, [0], isOn=[False])
+            self.check_values(nodes_ids, [0], is_on=[False])
             self.loop(self.random_dt())
             pump._sensor.value -= 1
         print("Reach min : ", pump._sensor.value)
         for i in range(11):
             print(i," : ",pump)
-            self.check_values(nodes_ids, [280], isOn=[True])
+            self.check_values(nodes_ids, [280], is_on=[True])
             self.loop(self.random_dt())
             pump._sensor.value += 1
         print("Reach max : ", pump._sensor.value)
         for i in range(11):
             print(i," : ",pump)
-            self.check_values(nodes_ids, [0], isOn=[False])
+            self.check_values(nodes_ids, [0], is_on=[False])
             self.loop(self.random_dt())
             pump._sensor.value -= 1
         print("Reach min : ", pump._sensor.value)
         self.loop(self.random_dt())
-        self.check_values(nodes_ids, [280], isOn=[True])
+        self.check_values(nodes_ids, [280], is_on=[True])
 
 if __name__ == '__main__':
     unittest.main()

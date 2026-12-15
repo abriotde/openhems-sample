@@ -91,10 +91,11 @@ Params (all numeric, defaults in config): `freq` (minutes), `initial_temp`, `min
 
 ## planner (STR-D-007) — NEW (cost-based, see `modules/planner`)
 
-Params: `freq` (min, 15), `slot` (min, 30), `horizonHours` (24), `startPenalty` (0.001), `historyDays` (7). Needs: scheduled `Switch` nodes (`FeedbackSwitch` are ignored), `remaining duration`, `timeout` (deadline; a past one means "as soon as possible"), `maxPower`, priority, `constraints.minDurationOn`.
+Params: `freq` (min, 15), `slot` (min, 30), `horizonHours` (24), `startPenalty` (0.001; 0 = no limit on cuts), `historyDays` (7). For dynamic contracts (`sobry`, `frank`) use `slot: 15` and a low `startPenalty`: a device can run a quarter here, an hour later, ... Needs: scheduled `Switch` nodes (`FeedbackSwitch` are ignored), `remaining duration`, `timeout` (deadline; a past one means "as soon as possible"), `maxPower`, priority, `constraints.minDurationOn`.
 ```
 eval() (first check, schedule change, or every freq):
   slots   := clock-aligned slots over the horizon, priced at their middle (buy = contract price, sell = contract sell price; a failing price keeps the last known)
+  slots   := slots which end before `network.getKnownPriceUntil()` (dynamic contracts: tomorrow is unknown before ~13h, its price is not a real one); all kept if none is known
   solar   := history mean at that time of day (0 without history); base := history mean of (grid + solar - devices), else the live value
   limit   := grid maxPower - grid marginPower
   for need by priority desc: capacity[i] = limit - base[i] + solar[i] (minus devices already planned)

@@ -23,41 +23,41 @@ class Time:
 	MIDNIGHT = 240000
 
 	@staticmethod
-	def _fromDatetime(dtime: datetime):
+	def _from_datetime(dtime: datetime):
 		"""
 		Convert standard Python datetime to custom "Mytime" type used for comparaison
 		"""
 		return int(dtime.strftime("%H%M%S"))
 	@staticmethod
-	def _fromStr(strTime:str):
+	def _from_str(str_time:str):
 		"""
 		Convert different time configuration as srting to custom Mytime : "%H%M%S"
 		"""
-		strTime = strTime.strip()
-		if not re.match("^[0-9]+:[0-9]+:[0-9]+$", strTime) is None:
+		str_time = str_time.strip()
+		if not re.match("^[0-9]+:[0-9]+:[0-9]+$", str_time) is None:
 			pattern = '%H:%M:%S'
-		elif not re.match("^[0-9]+:[0-9]+$", strTime) is None:
+		elif not re.match("^[0-9]+:[0-9]+$", str_time) is None:
 			pattern = '%H:%M'
-		elif not re.match("^[0-9]+h?$", strTime) is None:
+		elif not re.match("^[0-9]+h?$", str_time) is None:
 			pattern = '%Hh'
-		elif not re.match("^[0-9]+h?[0-9]+$", strTime) is None:
+		elif not re.match("^[0-9]+h?[0-9]+$", str_time) is None:
 			pattern = '%Hh%M'
 		else:
-			raise CastException(f"Fail convert '{strTime}' to Time.", "")
-		return int(datetime.strptime(strTime, pattern).strftime("%H%M%S"))
+			raise CastException(f"Fail convert '{str_time}' to Time.", "")
+		return int(datetime.strptime(str_time, pattern).strftime("%H%M%S"))
 
 	def __init__(self, atime):
 		if isinstance(atime, datetime):
-			self.time = self._fromDatetime(atime)
+			self.time = self._from_datetime(atime)
 		elif isinstance(atime, str):
-			self.time = self._fromStr(atime)
+			self.time = self._from_str(atime)
 		elif isinstance(atime, int):
 			self.time = atime
 		else:
 			logger.error("Error Time() from incompatible type")
 			raise NotImplementedError(f"Error Time() from incompatible type : '{type(atime)}'", )
 
-	def toHourMinSec(self):
+	def to_hour_min_sec(self):
 		"""
 		Extract [hours, min, secs] from custom "Mytime" type
 		"""
@@ -66,40 +66,40 @@ class Time:
 		hours = int(self.time/10000)
 		return  [hours, mymin, secs]
 
-	def toDatetime(self, now: datetime):
+	def to_datetime(self, now: datetime):
 		"""
 		Convert custom "Time" (used for comparaison) type to standard Python datetime
 		 now is used to get next "Time" because Time
 		  do not keep information about date
 		"""
 		nowtime = Time(now)
-		h0, m0, s0 = nowtime.toHourMinSec()
-		nowSecs = h0*3600+m0*60+s0
-		h, m, s = self.toHourMinSec()
-		timeSecs = h*3600+m*60+s
-		nbSecondsToNextRange = -nowSecs + timeSecs
+		h0, m0, s0 = nowtime.to_hour_min_sec()
+		now_secs = h0*3600+m0*60+s0
+		h, m, s = self.to_hour_min_sec()
+		time_secs = h*3600+m*60+s
+		nb_seconds_to_next_range = -now_secs + time_secs
 		if nowtime.time>self.time: # It's next day
-			nbSecondsToNextRange += 86400
-		nextTime = now + timedelta(seconds=nbSecondsToNextRange)
-		return nextTime
+			nb_seconds_to_next_range += 86400
+		next_time = now + timedelta(seconds=nb_seconds_to_next_range)
+		return next_time
 
-	def getTimeToWait(self, nextTime):
+	def get_time_to_wait(self, next_time):
 		"""
 		Return an abstract time to compare times.
 		"""
-		if self.time>nextTime.time:
-			wait = self.MIDNIGHT-self.time+nextTime.time
+		if self.time>next_time.time:
+			wait = self.MIDNIGHT-self.time+next_time.time
 		else:
-			wait = nextTime.time-self.time
+			wait = next_time.time-self.time
 		# print("getTimeToWait(",self.time,", ",nextTime,") = ",wait)
 		return wait
 
 	def __str__(self):
-		h, m, _ = self.toHourMinSec()
+		h, m, _ = self.to_hour_min_sec()
 		return str(h).rjust(2, "0")+"h"+(str(m).rjust(2, "0"))
 
 	def __repr__(self):
-		h, m, _ = self.toHourMinSec()
+		h, m, _ = self.to_hour_min_sec()
 		return str(h).rjust(2, "0")+":"+(str(m).rjust(2, "0"))
 
 	def __eq__(self, other):
@@ -120,80 +120,80 @@ class HoursRanges:
 	:param float defaultCost: Cost for hoursRangesList when cost is not set.
 	:param float outRangeCost: Cost ranges not defined in hoursRangesList
 	"""
-	def __init__(self, hoursRangesList:list=None, *, timeStart:datetime=None,
+	def __init__(self, hours_ranges_list:list=None, *, time_start:datetime=None,
 			  timeout:datetime=None, timeoutCallBack=None, data=None,
-			  defaultCost:float=0.0, outRangeCost:float=0.15):
-		if hoursRangesList is None:
-			hoursRangesList = []
+			  default_cost:float=0.0, out_range_cost:float=0.15):
+		if hours_ranges_list is None:
+			hours_ranges_list = []
 		self._index = 0
 		self.ranges = []
-		self.minCost = 0
-		self.setHoursRangesList(hoursRangesList, defaultCost, outRangeCost)
-		self.rangeEnd = datetime.now()
+		self.min_cost = 0
+		self.set_hours_ranges_list(hours_ranges_list, default_cost, out_range_cost)
+		self.range_end = datetime.now()
 		self.timeout = timeout
-		self.timeStart = timeStart
-		self._timeoutCallBack = timeoutCallBack
+		self.time_start = time_start
+		self._timeout_call_back = timeoutCallBack
 		self.data=data
 
 
-	def _fillRange(self, outRangeCost):
+	def _fill_range(self, out_range_cost):
 		"""
 		Check for hole in self.ranges and fill it.
 		Raise an exception if there is range cross.
 		"""
 		self.ranges.sort(key=lambda x: x[0].time)
-		firstBegin = None
-		lastEnd = None
-		addedRange = []
+		first_begin = None
+		last_end = None
+		added_range = []
 		for begin, end, _ in self.ranges:
-			if firstBegin is None:
-				firstBegin = begin
+			if first_begin is None:
+				first_begin = begin
 			# print("range:", begin, end, "lastEnd:", lastEnd)
-			if lastEnd is not None:
-				if lastEnd.time<begin.time:
-					addedRange.append([lastEnd, begin, outRangeCost])
-				elif begin.time<lastEnd.time: # Should be equal
-					raise ConfigurationException(f"HoursRanges : ranges are crossing : {begin} < {lastEnd}")
-			lastEnd = end
+			if last_end is not None:
+				if last_end.time<begin.time:
+					added_range.append([last_end, begin, out_range_cost])
+				elif begin.time<last_end.time: # Should be equal
+					raise ConfigurationException(f"HoursRanges : ranges are crossing : {begin} < {last_end}")
+			last_end = end
 		# Close the cycle from end to the begeining
-		if lastEnd is not None and lastEnd.time!=firstBegin.time:
-			addedRange.append([lastEnd, firstBegin, outRangeCost])
-		if len(addedRange)>0:
-			self.ranges += addedRange
+		if last_end is not None and last_end.time!=first_begin.time:
+			added_range.append([last_end, first_begin, out_range_cost])
+		if len(added_range)>0:
+			self.ranges += added_range
 		if len(self.ranges)==0: # Case no range
-			self.ranges = [[Time(0), Time(Time.MIDNIGHT), outRangeCost]]
+			self.ranges = [[Time(0), Time(Time.MIDNIGHT), out_range_cost]]
 
-	def _extractRangeValues(self, offpeakHoursRange, defaultCost):
+	def _extract_range_values(self, offpeak_hours_range, default_cost):
 		begin = end = None
-		cost = defaultCost
-		if isinstance(offpeakHoursRange, list):
-			if len(offpeakHoursRange) == 3:
-				begin = offpeakHoursRange[0]
-				end = offpeakHoursRange[1]
-				cost = offpeakHoursRange[2]
-			elif len(offpeakHoursRange) == 2:
-				cost = offpeakHoursRange[1]
+		cost = default_cost
+		if isinstance(offpeak_hours_range, list):
+			if len(offpeak_hours_range) == 3:
+				begin = offpeak_hours_range[0]
+				end = offpeak_hours_range[1]
+				cost = offpeak_hours_range[2]
+			elif len(offpeak_hours_range) == 2:
+				cost = offpeak_hours_range[1]
 				if not isinstance(cost, (float, int)):
-					begin = offpeakHoursRange[0]
-					end = offpeakHoursRange[1]
-					cost = defaultCost
-				offpeakHoursRange = offpeakHoursRange[0]
+					begin = offpeak_hours_range[0]
+					end = offpeak_hours_range[1]
+					cost = default_cost
+				offpeak_hours_range = offpeak_hours_range[0]
 			else:
-				raise ConfigurationException(f"Invalid range format {offpeakHoursRange}")
-		if isinstance(offpeakHoursRange, str):
-			offpeakHoursRange = offpeakHoursRange.split("-")
+				raise ConfigurationException(f"Invalid range format {offpeak_hours_range}")
+		if isinstance(offpeak_hours_range, str):
+			offpeak_hours_range = offpeak_hours_range.split("-")
 		if begin is None:
-			begin = offpeakHoursRange[0].strip()
+			begin = offpeak_hours_range[0].strip()
 		if end is None:
-			end = offpeakHoursRange[1].strip()
+			end = offpeak_hours_range[1].strip()
 		if not isinstance(begin, Time):
 			begin = Time(begin)
 		if not isinstance(end, Time):
 			end = Time(end)
 		return begin, end, cost
 
-	def setHoursRangesList(self,
-			hoursRangesList, defaultCost:float=0.0, outRangeCost:float=0.15):
+	def set_hours_ranges_list(self,
+			hours_ranges_list, default_cost:float=0.0, out_range_cost:float=0.15):
 		"""
 		We can define only off-peak hours but we get full 24h range.
 		Missing ranges are filled with outRangeCost (peak hours cost).
@@ -218,98 +218,98 @@ class HoursRanges:
 		]
 		"""
 		offpeaks = []
-		if not isinstance(hoursRangesList, list):
-			hoursRangesList = CastUtililty.toTypeList(hoursRangesList)
-		for offpeakHoursRange in hoursRangesList:
-			begin, end, cost = self._extractRangeValues(offpeakHoursRange, defaultCost)
+		if not isinstance(hours_ranges_list, list):
+			hours_ranges_list = CastUtililty.to_type_list(hours_ranges_list)
+		for offpeak_hours_range in hours_ranges_list:
+			begin, end, cost = self._extract_range_values(offpeak_hours_range, default_cost)
 			offpeaks.append([begin, end, cost])
 		self.ranges = offpeaks
 		# print("peakPeriods:", self.ranges)
 		# check for hole
-		self._fillRange(outRangeCost)
+		self._fill_range(out_range_cost)
 		self.ranges.sort(key=lambda x: x[0].time)
 		# print("peakPeriods.2:", self.ranges)
-		self.minCost = min(self.ranges, key=lambda x:x[2])[2]
+		self.min_cost = min(self.ranges, key=lambda x:x[2])[2]
 		return self.ranges
 
-	def getOffpeakPrice(self):
+	def get_offpeak_price(self):
 		"""
 		:return: minCost = off-peak price.
 		"""
-		return self.minCost
+		return self.min_cost
 
-	def getNextRange(self, nowDatetime:datetime=None):
+	def get_next_range(self, now_datetime:datetime=None):
 		"""
 		Get next range (end time) and cost
 		"""
-		if nowDatetime is None:
-			nowDatetime = datetime.now()
-		now = Time(nowDatetime)
-		nextTime = now.time+Time.MIDNIGHT
-		for hoursRange in self.ranges:
-			_, end, _ = hoursRange
-			wait = now.getTimeToWait(end)
-			if wait<nextTime:
-				nextTime = hoursRange
-		return nextTime
+		if now_datetime is None:
+			now_datetime = datetime.now()
+		now = Time(now_datetime)
+		next_time = now.time+Time.MIDNIGHT
+		for hours_range in self.ranges:
+			_, end, _ = hours_range
+			wait = now.get_time_to_wait(end)
+			if wait<next_time:
+				next_time = hours_range
+		return next_time
 
-	def checkRange(self, nowDatetime:datetime=None, attime:datetime=None):
+	def check_range(self, now_datetime:datetime=None, attime:datetime=None):
 		"""
 		Check if nowDatetime (Default now) is in off-peak range (offpeakHoursRange)
 		 and set end time of this range
 		"""
-		if nowDatetime is None:
-			nowDatetime = datetime.now()
+		if now_datetime is None:
+			now_datetime = datetime.now()
 		# Check range validity of this hoursRange
-		if ( (self.timeStart is not None and nowDatetime<self.timeStart)
-				or (self.timeout is not None and self.timeout<nowDatetime)):
-			return self._timeoutCallBack.getHoursRanges(nowDatetime, attime) \
-				.checkRange(nowDatetime, attime)
-		now = Time(nowDatetime)
+		if ( (self.time_start is not None and now_datetime<self.time_start)
+				or (self.timeout is not None and self.timeout<now_datetime)):
+			return self._timeout_call_back.get_hours_ranges(now_datetime, attime) \
+				.check_range(now_datetime, attime)
+		now = Time(now_datetime)
 		# print("OffPeakStrategy.checkRange(",now,")")
-		inOffpeakRange = False
-		nextTime = now.time+Time.MIDNIGHT
+		in_offpeak_range = False
+		next_time = now.time+Time.MIDNIGHT
 		# This has no real signification but it's usefull and the most simple way
-		time2NextTime = Time.MIDNIGHT
-		for hoursRange in self.ranges:
-			_, end, _ = hoursRange
-			wait = now.getTimeToWait(end)
-			if wait<time2NextTime:
-				nextTime = hoursRange
-				time2NextTime = wait
-		_, end, cost = nextTime
-		self.rangeEnd = end.toDatetime(nowDatetime)
-		inOffpeakRange = self.minCost==cost
-		return (inOffpeakRange, self.rangeEnd, cost)
+		time2_next_time = Time.MIDNIGHT
+		for hours_range in self.ranges:
+			_, end, _ = hours_range
+			wait = now.get_time_to_wait(end)
+			if wait<time2_next_time:
+				next_time = hours_range
+				time2_next_time = wait
+		_, end, cost = next_time
+		self.range_end = end.to_datetime(now_datetime)
+		in_offpeak_range = self.min_cost==cost
+		return (in_offpeak_range, self.range_end, cost)
 
-	def setLimits(self, timeStart=None, timeout=None):
+	def set_limits(self, time_start=None, timeout=None):
 		"""
 		Change the timeout && timeStart
 		"""
 		self.timeout = timeout
-		self.timeStart = timeStart
+		self.time_start = time_start
 
-	def isEmpty(self):
+	def is_empty(self):
 		"""
 		Return True if there is no range.
 		"""
 		return len(self.ranges)<=1
 
-	def getTime2NextRange(self, now) -> int:
+	def get_time2_next_range(self, now) -> int:
 		"""
 		Return: time to wait in seconds untils next range
 		"""
-		return (self.rangeEnd - now).total_seconds()
+		return (self.range_end - now).total_seconds()
 
-	def sleepUntillNextRange(self, now):
+	def sleep_untill_next_range(self, now):
 		"""
 		Set application to sleep until off-peak (or inverse) range end
 		TIME_MARGIN_IN_S: margin to wait more to be sure to change range... 
 		useless, not scientist?
 		"""
-		time2wait = self.getTime2NextRange(now)
+		time2wait = self.get_time2_next_range(now)
 		logger.info("sleepUntillNextRange() : sleep(%d min, until %s)",\
-			round((time2wait+TIME_MARGIN_IN_S)/60), str(self.rangeEnd))
+			round((time2wait+TIME_MARGIN_IN_S)/60), str(self.range_end))
 		time.sleep(time2wait+TIME_MARGIN_IN_S)
 
 	def __iter__(self):
@@ -327,11 +327,11 @@ class HoursRanges:
 		return self.__str__()
 
 	def __str__(self):
-		offpeakHoursRanges = ""
+		offpeak_hours_ranges = ""
 		sep =""
 		end = ""
 		for begin, end, cost in self.ranges:
-			offpeakHoursRanges += sep+str(begin)+" $"+str(cost)+" "
+			offpeak_hours_ranges += sep+str(begin)+" $"+str(cost)+" "
 			sep =", "
-		offpeakHoursRanges += str(end)
-		return "["+offpeakHoursRanges+"]"
+		offpeak_hours_ranges += str(end)
+		return "["+offpeak_hours_ranges+"]"

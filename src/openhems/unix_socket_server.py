@@ -20,7 +20,7 @@ from openhems.unix_socket_action import UnixSocketAction, SOCKET_PATH
 from openhems.modules.util.json import json_default
 # from openhems.modules.web.web_streamlit import get_logger
 
-# pylint: disable=bad-indentation, invalid-name
+# pylint: disable=bad-indentation
 
 class UnixSocketServer:
     """
@@ -87,8 +87,13 @@ class UnixSocketServer:
                 # Modifier l'objet schedule existant
                 self.schedule[request_id].set_schedule(duration, timeout)
                 conn.sendall(b'{"status":"ok"}')
+            elif action == UnixSocketAction.GET_TIMELINE.value:
+                server = getattr(self.home_state_updater, "server", None)
+                hours_back = float(request.get("hours_back") or 24)
+                timeline = server.get_timeline(hours_back) if server is not None else []
+                conn.sendall(json.dumps(timeline, default=json_default).encode('utf-8'))
             elif action == UnixSocketAction.LIST_COMPONENTS.value:
-                components = self.home_state_updater.listComponents()
+                components = self.home_state_updater.list_components()
                 self.logger.info(
                     "UnixSocketServer._handle_client() : "
                     "List components: %s", components

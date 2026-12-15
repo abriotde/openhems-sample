@@ -18,13 +18,13 @@ class HistoryProfile:
 	SOLAR = "solarpanel"
 	DEVICES = ("switch", "feedbackswitch")
 
-	def __init__(self, slotMinutes:int=30):
-		self.slotMinutes = slotMinutes
+	def __init__(self, slot_minutes:int=30):
+		self.slot_minutes = slot_minutes
 		self._solar = {}
 		self._base = {}
 
 	def _key(self, when):
-		return (when.hour * 60 + when.minute) // self.slotMinutes
+		return (when.hour * 60 + when.minute) // self.slot_minutes
 
 	def _measures(self, rows):
 		"""
@@ -51,12 +51,12 @@ class HistoryProfile:
 		if repository is None:
 			return self
 		samples = repository.get_samples(start=now - datetime.timedelta(days=days), end=now)
-		byTime = {}
+		by_time = {}
 		for sample in samples:
 			if sample.power is not None:
-				byTime.setdefault(sample.timestamp, []).append(sample)
+				by_time.setdefault(sample.timestamp, []).append(sample)
 		values = {}
-		for when, rows in byTime.items():
+		for when, rows in by_time.items():
 			for kind, value in self._measures(rows):
 				values.setdefault((kind, self._key(when)), []).append(value)
 		for (kind, key), samples in values.items():

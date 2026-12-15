@@ -8,7 +8,7 @@ import logging
 from logging import handlers
 import sys
 
-# pylint: disable=bad-indentation, invalid-name
+# pylint: disable=bad-indentation
 
 def filer(param=None):
 	"""
@@ -25,7 +25,7 @@ def get_log_file_path(logger: logging.Logger) -> str | None:
             return handler.baseFilename
     return None
 
-def getLogger(loglevel, logformat, logfile, inDocker=False) -> logging.Logger:
+def get_logger(loglevel, logformat, logfile, in_docker=False) -> logging.Logger:
 	"""
 	Configure a logger for all the Application.
 	"""
@@ -39,25 +39,25 @@ def getLogger(loglevel, logformat, logfile, inDocker=False) -> logging.Logger:
 		level=logging.CRITICAL
 	else: # if loglevel=="info":
 		level=logging.INFO
-	myHandlers = []
-	fileHandler = None
+	my_handlers = []
+	file_handler = None
 	formatter = logging.Formatter(logformat)
 	# Case wrong logfile path : set to empty : no logging file
 	logfileparents = Path(logfile).parents
 	if len(logfileparents)==0 or not next(iter(logfileparents)).is_dir():
 		logfile = "" # No log file
-	if not inDocker and logfile!="":
-		fileHandler = handlers.TimedRotatingFileHandler(filename=logfile,
+	if not in_docker and logfile!="":
+		file_handler = handlers.TimedRotatingFileHandler(filename=logfile,
 			when='D',
 			interval=1,
 			backupCount=5)
-		fileHandler.rotation_filename = filer
-		fileHandler.setFormatter(formatter)
-		myHandlers.append(fileHandler)
-	fileHandler = logging.StreamHandler(sys.stdout)
-	fileHandler.setFormatter(formatter)
-	myHandlers.append(fileHandler)
-	logging.basicConfig(level=level, format=logformat, handlers=myHandlers)
+		file_handler.rotation_filename = filer
+		file_handler.setFormatter(formatter)
+		my_handlers.append(file_handler)
+	file_handler = logging.StreamHandler(sys.stdout)
+	file_handler.setFormatter(formatter)
+	my_handlers.append(file_handler)
+	logging.basicConfig(level=level, format=logformat, handlers=my_handlers)
 	# self.logger.addHandler(fileHandler)
 	# watched_file_handler = logging.handlers.WatchedFileHandler(logfile)
 	# self.logger.addHandler(watched_file_handler)

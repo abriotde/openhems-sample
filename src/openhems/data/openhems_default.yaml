@@ -1,6 +1,8 @@
 api:
   url: http://192.168.1.202:8123/api
   long_lived_token: ""
+  username: "" # Domoticz only
+  password: "" # Domoticz only
   ssl_certificate: /etc/letsencrypt/live/xxx/cert.pem
 localization:
   latitude: 48.430883803968456
@@ -51,10 +53,10 @@ default:
     offpeak:
       improvedSecurity: true
     planner:
-      freq: 15 # Minutes between two plannings
-      slot: 30 # Minutes of a time slot
-      horizonHours: 24 # How far to plan (devices without deadline)
-      startPenalty: 0.001 # Cost of a start : avoids cutting the plan in many short runs
+      freq: 20 # Minutes between two plannings
+      slot: 15 # Minutes of a time slot
+      horizonHours: 26 # How far to plan (devices without deadline)
+      startPenalty: 0.001 # Cost of a start : avoids cutting the plan in many short runs (0: no limit)
       historyDays: 7 # Days of history used for forecasts (solar, other consumptions)
     switchoff:
       reverse: False
@@ -103,6 +105,23 @@ default:
           offpeakprice: 0.2068
         rtetarifbleu:
           price: 0.2516
+        sobry:
+          coefficient: 1.0
+          supplement: 0.15
+          defaultPrice: 0.2
+          sellPrice: 0.0
+          zone: FR
+          offpeakHours: 8
+          maxOffpeakPrice: null
+        frank:
+          supplyFee: 0.019
+          supplement: 0.07
+          vat: 0.2
+          defaultPrice: 0.25
+          sellPrice: 0.0
+          zone: FR
+          offpeakHours: 8
+          maxOffpeakPrice: null
         generic:
           offpeakhoursranges: []
           defaultPrice: 0.1

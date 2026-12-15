@@ -18,6 +18,7 @@ REGEXP_RANDOM_FEEDER = re.compile(RANDOM_FEEDER)
 REGEXP_SUM_FEEDER = re.compile(r'^SUM\( *([a-zA-Z]+) *\)$')
 REGEXP_SOLAR_FEEDER = re.compile(r'^SOLAR\( *([a-zA-Z]+) *\)$')
 
+# It does not poll any server. pylint: disable-next=abstract-method
 class FakeNetwork(HomeStateUpdater):
 	"""
 	This is a fake network for tests.
@@ -27,11 +28,11 @@ class FakeNetwork(HomeStateUpdater):
 		if conf is None:
 			conf = ConfigurationManager()
 		super().__init__(conf)
-		starttime = conf.get("server.start_time", defaultValue="2024-01-01 00:00:00")
+		starttime = conf.get("server.start_time", default_value="2024-01-01 00:00:00")
 		self._time = datetime.strptime(starttime, "%Y-%m-%d %H:%M:%S").timestamp()
 
-	def getFeeder(self, value,
-			   *, expectedType=None, defaultValue=None, nameid="", node=None
+	def get_feeder(self, value,
+			   *, expected_type=None, default_value=None, nameid="", node=None
 			) -> Feeder:
 		"""
 		Return a feeder considering
@@ -40,9 +41,9 @@ class FakeNetwork(HomeStateUpdater):
 		"""
 		feeder = None
 		if nameid=="switch.isOn":
-			_isOn = CastUtililty.toTypeBool(value)
-			feeder = StateFeeder(_isOn)
-			node.setFakeSwitchFeeder(feeder)
+			_is_on = CastUtililty.to_type_bool(value)
+			feeder = StateFeeder(_is_on)
+			node.set_fake_switch_feeder(feeder)
 			return feeder
 		# print("getFeeder(",value, expectedType, defaultValue, ")")
 		if isinstance(value, str):
@@ -61,25 +62,25 @@ class FakeNetwork(HomeStateUpdater):
 				feeder = SolarFeeder(self.network, vals[1])
 			else:
 				self.logger.debug("ConstFeeder(%s) - default str", value)
-				feeder = ConstFeeder(value, None, expectedType)
+				feeder = ConstFeeder(value, None, expected_type)
 		elif isinstance(value, list):
 			# self.logger.debug("RotationFeeder(%s)", value)
 			feeder = RotationFeeder(self, value)
-		elif defaultValue is not None:
+		elif default_value is not None:
 			# self.logger.debug("ConstFeeder(%s) - defaultValue", defaultValue)
-			feeder = ConstFeeder(defaultValue, None, expectedType)
+			feeder = ConstFeeder(default_value, None, expected_type)
 		else:
 			# self.logger.debug("ConstFeeder(%s) - default", value)
-			feeder = ConstFeeder(value, None, expectedType)
+			feeder = ConstFeeder(value, None, expected_type)
 		return feeder
 
-	def switchOn(self, isOn:bool, node):
+	def switch_on(self, is_on:bool, node):
 		"""
 		return: True if the switch is on after, False else
 		"""
 		# pylint: disable=protected-access
-		node._isOn.setValue(isOn) # (Should do in an other way?)
-		return node.isOn()
+		node._is_on.set_value(is_on) # (Should do in an other way?)
+		return node.is_on()
 
 	def notify(self, message, printer=None):
 		"""
@@ -89,7 +90,7 @@ class FakeNetwork(HomeStateUpdater):
 			printer = print
 		printer(f"FakeNetwork.notify({message})")
 
-	def getTime(self) -> datetime:
+	def get_time(self) -> datetime:
 		"""
 		Get current time
 		"""
@@ -97,7 +98,7 @@ class FakeNetwork(HomeStateUpdater):
 
 
 
-	def listComponents(self):
+	def list_components(self):
 		return [
 			"currentcost.sensor",
 			"tapo.switch",
@@ -121,32 +122,31 @@ class FakeNetwork(HomeStateUpdater):
 			"sensor.tz3000_2putqrmw_ts011f_puissance_2",
 		]
 
-	def updateNetwork(self, cycleDuration:int=30, now=None):
+	def update_network(self, cycle_duration:int=30, now=None):
 		"""
 		Update network, but as we ever know it's architecture,
 		 we just have to update few values.
 		"""
-		self._time += cycleDuration
-		super().updateNetwork(cycleDuration, now)
+		self._time += cycle_duration
 		energy = 0
-		for node in self.network.getAll("out"):
-			if node.isOn():
-				energy += node.getCurrentPower()
+		for node in self.network.get_all("out"):
+			if node.is_on():
+				energy += node.get_current_power()
 		print("FakeNetwork.updateNetwork() : nodes : ", energy)
-		for node in self.network.getAll("solarpanel"):
-			energy -= node.getCurrentPower()
+		for node in self.network.get_all("solarpanel"):
+			energy -= node.get_current_power()
 		print("FakeNetwork.updateNetwork() : solarpanel : ", energy)
-		for node in self.network.getAll("battery"):
-			energy -= node.updateEnergy(energy, cycleDuration, now)
+		for node in self.network.get_all("battery"):
+			energy -= node.update_energy(energy, cycle_duration, now)
 		print("FakeNetwork.updateNetwork() : battery : ", energy)
-		publicpowergrid = self.network.getPublicpowergrid()
+		publicpowergrid = self.network.get_publicpowergrid()
 		if publicpowergrid:
-			energy = publicpowergrid.updateEnergy(energy, cycleDuration)
+			energy = publicpowergrid.update_energy(energy, cycle_duration)
 		if energy!=0:
-			energyKwh = energy*2.777e-7 # Convert Watt-second to Kilowatt-hour
-			self.logger.error("Run out of energy of %s  kWh (%s ws) ",energyKwh, energy)
+			energy_kwh = energy*2.777e-7 # Convert Watt-second to Kilowatt-hour
+			self.logger.error("Run out of energy of %s  kWh (%s ws) ",energy_kwh, energy)
 			raise DangerousStateException(
-				f"Run out of energy of {energyKwh} kWh ({energy} ws)",
+				f"Run out of energy of {energy_kwh} kWh ({energy} ws)",
 				"NOT_EQUILIBRATED_ELECTRIC_NETWORK"
 			)
 		return True
