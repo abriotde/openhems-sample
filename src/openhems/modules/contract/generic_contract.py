@@ -85,7 +85,6 @@ class GenericContract:
 		 None if prices are always known, which is the case of fixed prices/off-peak ranges.
 		"""
 		del now
-		return None
 
 	def getTime(self, now=None, attime=None):
 		"""
