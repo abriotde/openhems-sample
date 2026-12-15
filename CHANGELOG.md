@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 - 2026-12-16
+### FIX
+* FIX notifications pb
+* FIX pylint: remove  disable=import problems : change to a more idomatic system, this changed call. > Check Home-Assistant add-on !!!
+* FIX pylint: remove  disable=condition-evals-to-constant, disable=redefined-builtin, eval-used, bad-indentation (indent with tab), too-few-public-methods, protected-access
+
 ## 0.4.1 - 2026-12-15
 ### Improvement
 * ADD core: Optimize with a planning (use a cache for forecast).
