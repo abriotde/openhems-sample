@@ -7,6 +7,9 @@
 * ADD contract: Flexible contract (based on ) : "Frank Energy"/"Contrat dynamique" & Sobry SoFlex contrat management.
 * ADD network/driver: Jeedom & Domoticz API compatibily (not tested).
 
+### FIX
+* FIX pylint: invalid-name, change .pylintrc to snake_case as conventions
+
 ## 0.4.0 - 2026-12-10
 ### Improvement
 * Update dependancies
