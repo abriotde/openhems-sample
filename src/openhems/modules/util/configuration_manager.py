@@ -12,10 +12,11 @@ import traceback
 import yaml
 from yaml.scanner import ScannerError
 from openhems.modules.util.cast_utility import CastUtililty, CastException
+from openhems.modules.util.error import OpenHEMSException
 
 root_path = Path(__file__).parents[2]
 
-class ConfigurationException(Exception):
+class ConfigurationException(OpenHEMSException):
 	"""
 	Custom Configuration exception.
 	"""

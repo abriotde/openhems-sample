@@ -6,7 +6,7 @@ import logging
 import datetime
 import threading
 from jinja2 import Template
-from openhems.modules.util import CastUtililty, ConfigurationException
+from openhems.modules.util import CastUtililty, ConfigurationException, safe_eval
 
 
 class OpenHEMSSchedule:
@@ -29,7 +29,7 @@ class OpenHEMSSchedule:
 
 	def _get_val(self, ha_id):
 		"""
-		Method used when eval(_condition) to get HA value of an HA id.
+		Method used (as get_val) when evaluating _condition to get HA value of an HA id.
 		"""
 		return self.node.network.network_updater.get_entity_value(ha_id)
 
@@ -40,7 +40,7 @@ class OpenHEMSSchedule:
 		"""
 		if self.node is not None:
 			self.node.network.network_updater.register_entity(ha_id, typename)
-			return "self._get_val('"+ha_id+"')"
+			return "get_val("+repr(ha_id)+")"
 		raise ConfigurationException(
 			f"A node is necessary to register an HA id ({ha_id}, {typename})")
 
@@ -60,8 +60,8 @@ class OpenHEMSSchedule:
 		Return True, if device is schedule to be on
 		"""
 		try:
-			# pylint: disable=eval-used
-			if self._condition is not None and eval(self._condition):
+			if self._condition is not None and safe_eval(
+					self._condition, {"get_val": self._get_val}):
 				return True
 		except NameError as e:
 			self.logger.error("is_scheduled(%s) = ERROR : %s : Ignore this condition.",

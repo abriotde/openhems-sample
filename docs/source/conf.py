@@ -13,7 +13,6 @@ PATH = str(Path(__file__).resolve().parents[2]/"src")
 sys.path.insert(0, PATH)
 sys.path.insert(0, PATH+"/openhems")
 
-# pylint: disable=redefined-builtin
 project = 'OpenHEMS'
 copyright = 'GPLv3'
 author = 'Albéric de la Crochais'

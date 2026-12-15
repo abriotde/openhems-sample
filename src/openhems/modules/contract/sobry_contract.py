@@ -4,7 +4,6 @@ The SoFlex price follows the EPEX Spot (France day-ahead) market:
  price(kWh) = EPEX_spot(kWh) * coefficient + supplement
 The EPEX Spot forecasts are read with EpexSpotApi.
 """
-from .epex_spot_api import EpexSpotApi # pylint: disable=unused-import
 from .flexible_contract import FlexibleContract
 
 

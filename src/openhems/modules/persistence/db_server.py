@@ -9,7 +9,7 @@ from pathlib import Path
 from openhems.modules.persistence import (
 	SqliteRepository, EventDB, RecordDB, SampleDB, PriceDB
 )
-from openhems.modules.util import ConfigurationManager
+from openhems.modules.util import ConfigurationManager, RECOVERABLE_ERRORS
 
 logger = logging.getLogger(__name__)
 
@@ -126,8 +126,7 @@ class OpenHEMSDBServer:
 		for node in nodes:
 			try:
 				power = node.get_current_power()
-			# pylint: disable=broad-exception-caught
-			except Exception as e: # Invalid sensor value : Others nodes are still recorded.
+			except RECOVERABLE_ERRORS as e: # Invalid sensor value : Others nodes are still recorded.
 				self.logger.debug("DB : no power for '%s' : %s", node.id, e)
 				power = None
 			is_on = node.is_on() if node.is_switchable() else None
@@ -136,8 +135,7 @@ class OpenHEMSDBServer:
 		try:
 			buy = network.get_price(attime=now)
 			sell = network.get_sell_price(attime=now)
-		# pylint: disable=broad-exception-caught
-		except Exception as e: # Prices come from contract (Internet for Tempo)
+		except RECOVERABLE_ERRORS as e: # Prices come from contract (Internet for Tempo)
 			self.logger.debug("DB : no price : %s", e)
 			return
 		self._db.save_price(PriceDB(None, now, buy, sell))
@@ -181,8 +179,7 @@ class OpenHEMSDBServer:
 				self._purge(now)
 				sampled = True
 			self._flush()
-		# pylint: disable=broad-exception-caught
-		except Exception as e: # History is useful but never vital.
+		except RECOVERABLE_ERRORS as e: # History is useful but never vital.
 			self.logger.error("Fail to record history in database : %s", e)
 			self._events = []
 			self._records = []

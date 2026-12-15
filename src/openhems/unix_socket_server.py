@@ -18,6 +18,7 @@ from openhems.modules.network.schedule import OpenHEMSSchedule # pylint: disable
 from openhems.modules.network.homestate_updater import HomeStateUpdater
 from openhems.unix_socket_action import UnixSocketAction, SOCKET_PATH
 from openhems.modules.util.json import json_default
+from openhems.modules.util.error import RECOVERABLE_ERRORS
 # from openhems.modules.web.web_streamlit import get_logger
 
 
@@ -99,7 +100,7 @@ class UnixSocketServer:
 				)
 				response = json.dumps(components)
 				conn.sendall(response.encode('utf-8'))
-		except Exception as e: # pylint: disable=broad-exception-caught
+		except RECOVERABLE_ERRORS as e:
 			# Always answer, and never let an error stop the server thread.
 			self.logger.exception("Error handling socket request")
 			with contextlib.suppress(OSError): # The client may be already gone.

@@ -8,7 +8,8 @@ from enum import Enum
 from typing import Final
 import threading
 from collections import OrderedDict # , deque
-from openhems.modules.util import CastUtililty, ConfigurationException
+from openhems.modules.util import CastUtililty, ConfigurationException, OpenHEMSException, \
+	RECOVERABLE_ERRORS
 from openhems.modules.persistence import EventDB, EventType
 from .feeder import Feeder
 
@@ -26,7 +27,7 @@ class ConstraintsType(Enum):
 	MAX_DURATION_ON = 5
 	MAX_DURATION_OFF = 6
 
-class ConstraintsException(Exception):
+class ConstraintsException(OpenHEMSException):
 	"""
 	Custom constraints exception to be catch by server (notify user).
 	"""
@@ -558,7 +559,7 @@ class Node:
 				None, server.get_time(), EventType.SWITCH_ON if connect else EventType.SWITCH_OFF,
 				self.id, f"SWITCH({'on' if connect else 'off'})", source, reason))
 		# History is useful but never vital.
-		except Exception as e: # pylint: disable=broad-exception-caught
+		except RECOVERABLE_ERRORS as e:
 			logger.debug("Fail to record switch of '%s' : %s", self.id, e)
 
 	def switch_on(self, connect:bool, register:bool=None, reason:str=None) -> bool:

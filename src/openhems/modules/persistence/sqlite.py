@@ -152,11 +152,11 @@ class SqliteRepository(Repository):
         return [EventDB(r["id"], _dt(r["timestamp"]), EventType(r["event_type"]), r["device"],
             r["action"], r["source"], r["reason"]) for r in rows]
 
-    def get_records(self, type, device, subtype=None):  # pylint: disable=redefined-builtin
+    def get_records(self, record_type, device, subtype=None):
         with self._lock:
             cursor = self.connection.execute(
                 "SELECT * FROM record WHERE type=? AND device=? AND subtype=? ORDER BY id",
-                (type, device, subtype))
+                (record_type, device, subtype))
         return SqliteIterator(cursor, RecordDB)
 
     HISTORY_TABLES = ("sample", "price", "event", "record", "optimization_run")

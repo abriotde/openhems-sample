@@ -7,11 +7,10 @@ This is in case we just base on "off-peak" range hours to control output.
 """
 from datetime import datetime
 from openhems.modules.network.network import Network
-from openhems.modules.util import ConfigurationException, HoursRanges
+from openhems.modules.util import ConfigurationException, HoursRanges, safe_eval
 from .energy_strategy import EnergyStrategy
 
 
-# pylint: disable=broad-exception-raised
 class SwitchoffStrategy(EnergyStrategy):
 	"""
 	This is in case we just want to switch on a device at a time,
@@ -134,17 +133,13 @@ class SwitchoffStrategy(EnergyStrategy):
 	def test_condition(self):
 		"""
 		Test optional additional condition to enter switoff period.
-		It use Python eval. It should be better to use more secure
-		 (And portable standard) way like 
-		 * Lua language but it will need to reimplement Home-Assistant API call
-		  ( + Parsing YAML files to get token)
-		 * Restricted Python function : https://stackoverflow.com/questions/3513292/python-make-eval-safe.
+		It uses safe_eval(): only constants, comparisons and boolean/arithmetic operators
+		 are allowed (No arbitrary Python code).
 		"""
 		if not isinstance(self.condition, str):
 			return True
-		# pylint: disable=eval-used
 		try:
-			a = eval(self.condition) # , env)
+			a = safe_eval(self.condition)
 		except NameError as e:
 			self.logger.error("testCondition(%s) = ERROR : %s : Ignore this condition.",
 			                  self.condition, str(e))
