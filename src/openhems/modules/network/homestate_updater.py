@@ -235,8 +235,7 @@ class HomeStateUpdater:
 		r_is_on = node.is_on()
 		if is_on!=r_is_on and node.is_switchable():
 			self.logger.debug("switchOn(%s, %s)", is_on, node)
-			# pylint: disable=protected-access
-			nameid = node._is_on.get_name_id() # (Should do in an other way?)
+			nameid = node.get_is_on_name_id()
 			return is_on if self._send_switch(nameid, is_on) else (not is_on)
 		return r_is_on
 

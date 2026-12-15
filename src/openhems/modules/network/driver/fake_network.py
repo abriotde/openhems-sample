@@ -78,8 +78,7 @@ class FakeNetwork(HomeStateUpdater):
 		"""
 		return: True if the switch is on after, False else
 		"""
-		# pylint: disable=protected-access
-		node._is_on.set_value(is_on) # (Should do in an other way?)
+		node.set_is_on_value(is_on)
 		return node.is_on()
 
 	def notify(self, message, printer=None):
