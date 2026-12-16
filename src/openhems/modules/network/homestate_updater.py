@@ -415,6 +415,11 @@ class HomeStateUpdater:
 			surplus_power = node_conf.get("surplusPower")
 			if surplus_power not in (None, ''):
 				node.surplus_power = CastUtililty.to_type_int(surplus_power)
+			idle_power = node_conf.get("idlePower")
+			if idle_power not in (None, ''):
+				node.idle_power = CastUtililty.to_type_int(idle_power)
+				if node.idle_power<0:
+					raise ConfigurationException("idlePower can't be negative.")
 			node = self._get_feedback_switch(node, node_conf)
 			condition = node_conf.get('condition', None)
 			if condition is not None:

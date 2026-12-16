@@ -29,7 +29,8 @@ export default function({ parentElement, setTriggerValue, data}) {
     const duration = (is("duration") || is("cycle")) ? node.duration : 7200;
     const energy = is("energy") ? node.energy : 5;
     const idleDelay = is("cycle") ? Math.round(node.idle_delay/60) : 10;
-    const idlePower = is("cycle") ? node.idle_power : 0;
+    // The threshold of the running cycle, else the one configured for the device.
+    const idlePower = node.idle_power;
     const timeout = (isProgrammed && node.timeout != "0") ? node.timeout : "";
     const options = modes.map((mode) =>
         `<option value="${mode}" ${mode == currentMode ? "selected" : ""}>${t["mode_"+mode]}</option>`

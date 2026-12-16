@@ -76,7 +76,7 @@ class UnixSocketServer:
 			schedule.program(mode, timeout=timeout, duration=duration or 0,
 				energy=request.get('energy') or 0,
 				idle_delay=request.get('idle_delay') or 0,
-				idle_power=request.get('idle_power') or 0)
+				idle_power=request.get('idle_power'))
 
 	def _handle_client(self, conn):
 		try:

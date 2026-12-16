@@ -175,8 +175,14 @@ class OpenHEMSSchedule(abc.ABC):
 			self._device.current = schedule
 		return schedule
 
+	def _default_idle_power(self) -> int:
+		"""
+		Threshold of "no power" configured for the device (idlePower).
+		"""
+		return getattr(self.node, "idle_power", 5)
+
 	def program(self, mode, *, timeout:datetime=None, duration:int=0, energy:float=0,
-			idle_delay:int=0, idle_power:int=0) -> "OpenHEMSSchedule":
+			idle_delay:int=0, idle_power:int=None) -> "OpenHEMSSchedule":
 		"""
 		Program the device.
 		:param mode: a ScheduleMode (or its value)
@@ -184,9 +190,12 @@ class OpenHEMSSchedule(abc.ABC):
 		:param duration: seconds to run ('duration'), or estimated duration of a 'cycle'
 		:param energy: kWh to consume ('energy')
 		:param idle_delay: seconds without power which end a 'cycle'
-		:param idle_power: W, at or under it, there is "no power" ('cycle')
+		:param idle_power: W, at or under it, there is "no power" ('cycle').
+		  None : the value configured for the device.
 		:return: the new schedule of the device
 		"""
+		if idle_power is None:
+			idle_power = self._default_idle_power()
 		try:
 			mode = ScheduleMode(mode)
 			params = {"duration": int(duration), "energy": float(energy),
@@ -312,7 +321,7 @@ class OpenHEMSSchedule(abc.ABC):
 				"duration":0 if expired else schedule.duration,
 				"mode":(ScheduleMode.DURATION if expired else schedule.mode).value,
 				"modes":[mode.value for mode in self.modes],
-				"energy":0.0, "idle_delay":0, "idle_power":0,
+				"energy":0.0, "idle_delay":0, "idle_power":self._default_idle_power(),
 				"timeout":timeout.strftime("%H:%M") if timeout is not None else "0",
 				"timeout_dt":timeout.strftime("%Y-%m-%d %H:%M") if timeout is not None else None}
 			if not expired:

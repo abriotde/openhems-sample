@@ -190,6 +190,12 @@
                 "type": ["number", "string"],
                 "description": "Minimal power in Watt, or a sensor id"
               },
+              "idlePower": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 5,
+                "description": "Switch only: power (W) the device consumes when it does nothing (standby). Used to detect the end of a programmed cycle."
+              },
               "surplusPower": {
                 "type": "integer",
                 "minimum": 1,

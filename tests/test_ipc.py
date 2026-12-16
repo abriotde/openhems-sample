@@ -48,7 +48,7 @@ class TestIpc(unittest.TestCase):
         self.assertEqual(answer, {"a": {"name": "A", "duration": 0, "timeout": "0",
                                         "timeout_dt": None, "mode": "duration",
                                         "modes": ["duration"], "energy": 0.0,
-                                        "idle_delay": 0, "idle_power": 0}})
+                                        "idle_delay": 0, "idle_power": 5}})
 
     # T-IPC-2 verifies IPC-D update_schedule
     def test_update_schedule(self):

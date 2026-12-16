@@ -101,6 +101,8 @@ class Switch(OutNode):
 		self._priority = priority
 		# W of solar surplus needed to run it outside of its plan. None : computed.
 		self.surplus_power = None
+		# W the device consumes when it does nothing (standby). Used to detect the end of a cycle.
+		self.idle_power = 5
 
 	def get_feeder(self, source_type):
 		"""

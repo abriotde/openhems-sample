@@ -21,6 +21,7 @@ NOON = datetime(2025, 4, 10, 12, 0, 0)
 class ProgramTest(utils.TestStrategy):
     """Common tools : a 2000 W device 'car'."""
     STRATEGY = "offpeak"
+    NODE_CONF = {} # More configuration for the car
 
     def setUp(self):  # pylint: disable=invalid-name
         """Start a fake Home-Assistant."""
@@ -32,7 +33,7 @@ class ProgramTest(utils.TestStrategy):
             strategies=[{"class": self.STRATEGY, "id": self.STRATEGY}])
         conf = yaml.safe_load(path.read_text(encoding="utf-8"))
         conf["network"]["nodes"][0]["minPower"] = -6000
-        conf["network"]["nodes"][1]["strategy"] = self.STRATEGY
+        conf["network"]["nodes"][1] |= {"strategy": self.STRATEGY} | self.NODE_CONF
         path.write_text(yaml.safe_dump(conf), encoding="utf-8")
         self.init(path, now=now)
         self.t0 = now # pylint: disable=attribute-defined-outside-init
@@ -154,6 +155,55 @@ class TestCycle(ProgramTest):
         schedule = self.start(NOON)
         with self.assertRaises(ScheduleException):
             schedule.program("cycle", duration=3600)
+
+
+class TestCycleDefaultThreshold(ProgramTest):
+    """Without configuration, 5 W or less is "no power"."""
+
+    def run_cycle(self, watts, **params):
+        """Program a cycle, then let the car consume 'watts' for 15 minutes."""
+        schedule = self.start(NIGHT).program("cycle", duration=3600, idle_delay=600, **params)
+        self.at(1)
+        self.at(2, watts=watts)
+        self.at(17)
+        return schedule.current().is_scheduled()
+
+    def test_standby_ends_the_cycle(self):
+        """5 W is standby."""
+        self.assertFalse(self.run_cycle(5))
+
+    def test_above_is_running(self):
+        """6 W is working."""
+        self.assertTrue(self.run_cycle(6))
+
+    def test_programming_overrides(self):
+        """A threshold given for one cycle wins, even 0."""
+        self.assertTrue(self.run_cycle(3, idle_power=0))
+
+
+class TestCycleConfiguredThreshold(ProgramTest):
+    """idlePower of the device replaces the default."""
+    NODE_CONF = {"idlePower": 1}
+
+    def test_small_charger_is_running(self):
+        """3 W would be standby by default, not for this device."""
+        schedule = self.start(NIGHT).program("cycle", duration=3600, idle_delay=600)
+        self.at(1)
+        self.at(2, watts=3)
+        self.at(17)
+        self.assertTrue(schedule.current().is_scheduled())
+
+    def test_ends_under_its_threshold(self):
+        """1 W ends the cycle."""
+        schedule = self.start(NIGHT).program("cycle", duration=3600, idle_delay=600)
+        self.at(1)
+        self.at(2, watts=1)
+        self.at(17)
+        self.assertFalse(schedule.current().is_scheduled())
+
+    def test_given_to_the_dashboard(self):
+        """The dashboard prefills its field with it."""
+        self.assertEqual(self.start(NOON).__json__()["idle_power"], 1)
 
 
 class TestCheapestOffpeak(ProgramTest):

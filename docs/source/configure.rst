@@ -125,7 +125,7 @@ On the dashboard, a device can be programmed in different ways:
 
 * *A duration* : run during this time.
 * *A number of kWh* : run until the device has consumed this energy, measured with its `currentPower`. The time needed is estimated with its `maxPower`.
-* *A cycle* : for devices which stop by themselves (washing machine, dishwasher). The cycle is finished when the device has consumed no more than a threshold (0 W by default) during a configured time. Strategies don't switch off the device before the end of its cycle (safety still does: over-load, constraints). The estimated duration is used to choose when to start.
+* *A cycle* : for devices which stop by themselves (washing machine, dishwasher). The cycle is finished when the device has consumed no more than a threshold during a configured time. The threshold is `idlePower`, the power the device consumes when it does nothing. Set it on the device in `openhems.yaml` (5 W by default: raise it for a device with a bigger standby consumption, lower it for a device which works with very little power, like a small battery charger). It can be changed on the dashboard for one cycle. Strategies don't switch off the device before the end of its cycle (safety still does: over-load, constraints). The estimated duration is used to choose when to start.
 * *The cheapest periods or solar surplus* : run whenever the price is the lowest of the next 24 hours (off-peak hours for dynamic contracts) or there is solar surplus, until cancelled or until the given time. Available with the `planner` strategy, and with `offpeak` (off-peak hours only, without surplus).
 
 offpeak
