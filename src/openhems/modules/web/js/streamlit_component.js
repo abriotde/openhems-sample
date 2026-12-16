@@ -1,76 +1,106 @@
-export default function({ parentElement, setStateValue, setTriggerValue, data}) {
+// Programming of one device: choose how it should run, then send it to Python.
+// The programming is sent as a trigger ("program"): it is delivered once, and not sent
+// again on each rerun (that would reset the remaining kWh or time).
+export default function({ parentElement, setTriggerValue, data}) {
     const container = parentElement.querySelector("#data-container");
     const node = data.node;
-    const translate = data.translate;
+    const t = data.translate;
     const img = data.img;
-    const id = data.id;
-    // console.log("Render node:", node);
-    const isChecked = (node.duration > 0);
-    const display = (isChecked) ? "inline" : "none";
-    const checked = (isChecked) ? "checked='checked'" : "";
-    var duration = Math.floor(node.duration/60); // Keep only minutes, forget seconds.
-    var duration_value;
-    // console.log("isChecked:", isChecked);
-    if (isChecked) {
-        let min = duration%60;
-        let hour = parseInt((duration-min)/60);
-        duration_value=(""+hour).padStart(2,'0')+":"+(""+min).padStart(2,'0');
-        // console.log("Duration:", duration, hour, min, duration_value);
-    } else {
-        duration_value="00:00";
-    }
-    container.innerHTML=`<div class="row device"><div class="col-25"><label for="${id}">${node.name}</label>
-        <input type="checkbox" ${checked}>
-        </div><div class="col-75">
-        <span id="conf" style="display: ${display}">
-            <span class="col-50">${img.hourglass}
-                ${translate.for} <input type="time" title="${translate.tooltip_duration}" id="duration" name="duration" value="${duration_value}"">
-            </span><span class="col-50">${img.alarm}
-                ${translate.before} <span id="beforeDate">${node.timeout_dt}</span>
-                <input type="time" title="${translate.tooltip_timeout}" id="timeout" value="${node.timeout}">
-            </span>
-        </span></div></div>`;
-    parentElement.querySelector("input[type=checkbox]").onclick = (event) => {
-        const box = event.currentTarget;
-        var vis = (box.checked) ? "inline" : "none";
-        var row = box.parentElement.parentElement;
-        // console.log("ShowMe(",box,") ", row);
-        row.querySelector("#conf").style.display = vis;
-        node.display = box.checked;
-        if (box.checked) { // Restore duration value from input field
-            const durationVal = row.querySelector("input#duration").value;
-            if (durationVal=="" || durationVal=="00:00"){
-                node.duration = 0;
-            } else {
-                const vals = durationVal.split(":");
-                node.duration = (parseInt(vals[0])*60 + parseInt(vals[1]))*60; // Convert to seconds
-            }
-        } else { // Invalidate duration value
-            node.duration = 0;
-        }
-        setStateValue("node", node);
-    };
-    parentElement.querySelector("input#duration").onblur = (event) => {
-        const durationVal = event.currentTarget.value;
-        // console.log("changeDuration() ", input);
-        var duration;
-        if (durationVal=="" || durationVal=="00:00"){
-            duration = 0;
-        } else {
-            const vals = durationVal.split(":");
-            duration = (parseInt(vals[0])*60 + parseInt(vals[1]))*60; // Convert to seconds
-        }
-        node.duration = duration;
-        setStateValue("node", node);
-    }
-    parentElement.querySelector("input#timeout").onblur = (event) => {
-        var timeoutVal = event.currentTarget.value;
-        console.log("changeTimeout() ", timeoutVal);
-        if (timeoutVal=="" || timeoutVal=="00:00"){
-            timeoutVal = "";
-        }
-        node.timeout = timeoutVal;
-        setStateValue("node", node);
-    }
+    const modes = node.modes || ["duration"];
+    const isProgrammed = node.duration > 0;
+    const currentMode = isProgrammed ? node.mode : modes[0];
+    const is = (mode) => isProgrammed && currentMode == mode;
 
+    const toTime = (seconds) => {
+        const minutes = Math.floor(seconds/60);
+        return String(Math.floor(minutes/60)).padStart(2,'0')+":"+String(minutes%60).padStart(2,'0');
+    };
+    const toSeconds = (value) => {
+        if (!value) return 0;
+        const vals = value.split(":");
+        return (parseInt(vals[0])*60 + parseInt(vals[1]))*60;
+    };
+    let status = "";
+    if (is("duration")) status = `${t.remaining} ${toTime(node.duration)}`;
+    else if (is("energy")) status = `${t.remaining} ${node.energy} kWh`;
+    else if (is("cycle")) status = t.cycle_running;
+    else if (is("cheapest")) status = t.cheapest_running;
+
+    const duration = (is("duration") || is("cycle")) ? node.duration : 7200;
+    const energy = is("energy") ? node.energy : 5;
+    const idleDelay = is("cycle") ? Math.round(node.idle_delay/60) : 10;
+    const idlePower = is("cycle") ? node.idle_power : 0;
+    const timeout = (isProgrammed && node.timeout != "0") ? node.timeout : "";
+    const options = modes.map((mode) =>
+        `<option value="${mode}" ${mode == currentMode ? "selected" : ""}>${t["mode_"+mode]}</option>`
+    ).join("");
+
+    container.innerHTML = `<div class="row device">
+        <div class="col-25"><label><span class="name"></span>
+            <input type="checkbox" class="enabled" ${isProgrammed ? "checked" : ""}></label>
+            <div class="status">${status}</div>
+        </div>
+        <div class="col-75"><div class="conf" ${isProgrammed ? "" : "hidden"}>
+            <label class="field">${t.mode} <select class="mode">${options}</select></label>
+            <label class="field" data-modes="duration">${img.hourglass} ${t.for}
+                <input type="time" class="duration" value="${toTime(duration)}"></label>
+            <label class="field" data-modes="energy">${t.energy}
+                <input type="number" class="energy" min="0.1" step="any" value="${energy}"> kWh</label>
+            <label class="field" data-modes="cycle">${img.hourglass} ${t.estimated}
+                <input type="time" class="estimated" value="${toTime(duration)}"></label>
+            <label class="field" data-modes="cycle">${t.stop_after}
+                <input type="number" class="idle-delay" min="1" step="1" value="${idleDelay}"> min
+                ${t.under} <input type="number" class="idle-power" min="0" step="1" value="${idlePower}"> W</label>
+            <p class="hint" data-modes="cycle">${t.hint_cycle}</p>
+            <p class="hint" data-modes="cheapest">${t.hint_cheapest}</p>
+            <label class="field">${img.alarm}
+                <span data-modes="duration energy cycle">${t.before}</span>
+                <span data-modes="cheapest">${t.until}</span>
+                <input type="time" class="timeout" value="${timeout}">
+                <span class="hint">${t.optional}</span></label>
+            <div class="actions">
+                <button type="button" class="apply">${isProgrammed ? t.update : t.apply}</button>
+                <span class="error" role="alert"></span>
+            </div>
+        </div></div></div>`;
+
+    const $ = (selector) => container.querySelector(selector);
+    $(".name").textContent = node.name;
+    const select = $(".mode");
+    const showMode = () => {
+        container.querySelectorAll("[data-modes]").forEach((element) => {
+            element.hidden = !element.dataset.modes.split(" ").includes(select.value);
+        });
+        $(".error").textContent = "";
+    };
+    select.onchange = showMode;
+    showMode();
+
+    $(".enabled").onclick = (event) => {
+        const checked = event.currentTarget.checked;
+        $(".conf").hidden = !checked;
+        if (!checked && isProgrammed) { // Cancel the programming
+            setTriggerValue("program", {mode: "duration", duration: 0, timeout: ""});
+        }
+    };
+    $(".apply").onclick = () => {
+        const mode = select.value;
+        const program = {mode: mode, timeout: $(".timeout").value};
+        let error = "";
+        if (mode == "duration") {
+            program.duration = toSeconds($(".duration").value);
+            if (!program.duration) error = t.error_duration;
+        } else if (mode == "energy") {
+            program.energy = parseFloat($(".energy").value);
+            if (!(program.energy > 0)) error = t.error_energy;
+        } else if (mode == "cycle") {
+            program.duration = toSeconds($(".estimated").value);
+            program.idle_delay = parseInt($(".idle-delay").value)*60;
+            program.idle_power = parseInt($(".idle-power").value);
+            if (!program.duration) error = t.error_duration;
+            else if (!(program.idle_delay > 0) || !(program.idle_power >= 0)) error = t.error_idle;
+        }
+        $(".error").textContent = error;
+        if (!error) setTriggerValue("program", program);
+    };
 }

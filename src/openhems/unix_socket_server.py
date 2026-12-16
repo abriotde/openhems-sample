@@ -11,7 +11,7 @@ import contextlib
 import socket
 import json
 
-from openhems.modules.network.schedule import OpenHEMSSchedule
+from openhems.modules.network.schedule import OpenHEMSSchedule, ScheduleException
 from openhems.modules.network.homestate_updater import HomeStateUpdater
 from openhems.unix_socket_action import UnixSocketAction, SOCKET_PATH
 from openhems.modules.util.json import json_default
@@ -59,6 +59,25 @@ class UnixSocketServer:
 			# threading.Thread(target=self._handle_client, args=(conn,), daemon=True).start()
 			self._handle_client(conn)
 
+	def _update_schedule(self, request):
+		"""
+		Program a device as asked. Without 'mode', it's a duration.
+		"""
+		schedule = self.schedule[request['id']]
+		duration = request.get('duration')
+		timeout = request.get('timeout')
+		if timeout is not None:
+			timeout = datetime.datetime.strptime(
+				timeout[0:16].replace("T", " "), "%Y-%m-%d %H:%M")
+		mode = request.get('mode')
+		if mode is None:
+			schedule.set_schedule(duration, timeout)
+		else:
+			schedule.program(mode, timeout=timeout, duration=duration or 0,
+				energy=request.get('energy') or 0,
+				idle_delay=request.get('idle_delay') or 0,
+				idle_power=request.get('idle_power') or 0)
+
 	def _handle_client(self, conn):
 		try:
 			data = conn.recv(4096).decode('utf-8')
@@ -71,18 +90,7 @@ class UnixSocketServer:
 				response = json.dumps(self.schedule, default=json_default)
 				conn.sendall(response.encode('utf-8'))
 			elif action == UnixSocketAction.UPDATE_SCHEDULE.value:
-				request_id = request['id']
-				duration = request.get('duration')
-				timeout = request.get('timeout')
-				if timeout is not None:
-					timeout = datetime.datetime.strptime(
-						timeout[0:16].replace("T", " "),
-						"%Y-%m-%d %H:%M"
-					)
-				# print("Update schedule for id:", request_id,
-				#       "duration:", duration, "timeout:", timeout)
-				# Modifier l'objet schedule existant
-				self.schedule[request_id].set_schedule(duration, timeout)
+				self._update_schedule(request)
 				conn.sendall(b'{"status":"ok"}')
 			elif action == UnixSocketAction.GET_TIMELINE.value:
 				server = getattr(self.home_state_updater, "server", None)
@@ -97,6 +105,9 @@ class UnixSocketServer:
 				)
 				response = json.dumps(components)
 				conn.sendall(response.encode('utf-8'))
+		except ScheduleException as e:
+			with contextlib.suppress(OSError):
+				conn.sendall(json.dumps({"error": e.message}).encode('utf-8'))
 		except RECOVERABLE_ERRORS as e:
 			# Always answer, and never let an error stop the server thread.
 			self.logger.exception("Error handling socket request")

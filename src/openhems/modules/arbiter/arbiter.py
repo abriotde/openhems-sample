@@ -13,6 +13,8 @@ for everybody:
    security or if it doesn't fit in the power margin.
 3. Constraints : minimal/maximal durations... are checked by the device (Node.switchOn()),
    so a request can be refused. A *persistent* request is retried each cycle until it is done.
+4. Cycles : a device programmed for a cycle (washing machine...) is not switched off before
+   the end of its cycle.
 
 Safety (over-load, constraints, feedback regulation) can't wait: they use force()
 which acts immediately, whatever the strategies want.
@@ -213,7 +215,7 @@ class Arbiter:
 			elif request.on:
 				done = self._switch_on(request)
 			else:
-				done = self._execute(request)
+				done = self._switch_off(request)
 			if done:
 				self._pending.pop(node.id, None)
 			elif request.persistent:
@@ -221,6 +223,20 @@ class Arbiter:
 			else:
 				self._pending.pop(node.id, None)
 		return self.decisions
+
+	def _switch_off(self, request):
+		"""
+		Switch off, except if the device is in the middle of a cycle.
+		"""
+		node = request.node
+		schedule = node.get_schedule() if hasattr(node, "get_schedule") else None
+		if schedule is None or not schedule.must_stay_on():
+			return self._execute(request)
+		why = "A cycle is running."
+		self.logger.debug("Arbiter : don't switch off '%s' (%s) : %s", node.id, request.source, why)
+		self.decisions.append(Decision(
+			node.id, False, request.source, request.reason, False, why))
+		return False
 
 	def _switch_on(self, request):
 		"""

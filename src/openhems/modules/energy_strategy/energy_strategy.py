@@ -18,6 +18,7 @@ import datetime
 from openhems.modules.network import (
 	Network, Switch, FeedbackSwitch
 )
+from openhems.modules.network.schedule import ScheduleMode
 
 class DefaultDeferrable:
 	"""
@@ -43,6 +44,9 @@ class EnergyStrategy:
 	"""
 	Super class for all EnergyStrategy modules
 	"""
+	# How the devices of this strategy can be programmed.
+	PROGRAM_MODES = (ScheduleMode.DURATION, ScheduleMode.ENERGY, ScheduleMode.CYCLE)
+
 	def  __init__(self, strategy_id:str, network:Network,
 	              logger=None, eval_frequency:int=60):
 		if logger is None:

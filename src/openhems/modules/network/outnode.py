@@ -3,7 +3,7 @@ Represent appliance of home network: Devices consumming electricity.
 """
 
 import logging
-from openhems.modules.network.schedule import OpenHEMSSchedule
+from openhems.modules.network.schedule import DurationSchedule
 from openhems.modules.util import ConfigurationException
 from .feeder import Feeder, FakeSwitchFeeder
 from .node import Node
@@ -94,7 +94,7 @@ class Switch(OutNode):
 			raise ConfigurationException("Declare a Switch() but without seting isOn.")
 		super(OutNode, self).__init__(node.name, node._current_power, node._max_power,
 								is_on_feeder=is_on_feeder, network=node.network)
-		self.schedule = OpenHEMSSchedule(self.id, self.name, self)
+		self.schedule = DurationSchedule(self.id, self.name, self)
 		if strategy_id is None:
 			strategy_id = self.network.getDefaultStrategy().id
 		self.strategy_id = strategy_id
@@ -128,9 +128,9 @@ class Switch(OutNode):
 
 	def get_schedule(self):
 		"""
-		Return schedule
+		Return the current schedule
 		"""
-		return self.schedule
+		return self.schedule.current()
 
 	def set_condition(self, condition):
 		"""
@@ -156,9 +156,11 @@ class Switch(OutNode):
 		sch = self.get_schedule()
 		if sch is not None and self.is_on():
 			constraints = self.get_constraints()
-			if constraints is not None and constraints.is_under_min_power():
+			if constraints is not None and constraints.is_under_min_power() \
+					and sch.pauses_under_min_power:
 				return sch.duration # Paused: the device is not really working
-			return sch.decrement_time(time)
+			power = self.get_current_power() if sch.uses_power else 0
+			return sch.decrement_time(time, power)
 		return 0
 
 	def get_strategy_id(self):

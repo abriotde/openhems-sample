@@ -8,6 +8,7 @@ The strategy is to switch on electric devices only on "off-peak" hours
 import logging
 from datetime import datetime, timedelta
 from openhems.modules.network.network import Network
+from openhems.modules.network.schedule import ScheduleMode
 from openhems.modules.util import ConfigurationException, DATETIME_PRINT_FORMAT
 from .energy_strategy import EnergyStrategy
 
@@ -20,6 +21,8 @@ class OffPeakStrategy(EnergyStrategy):
 	The strategy is to switch on electric devices only on "off-peak" hours
 	 with check to not exceed authorized max consumption
 	"""
+	# For 'cheapest', the cheapest periods are the off-peak ones.
+	PROGRAM_MODES = EnergyStrategy.PROGRAM_MODES + (ScheduleMode.CHEAPEST,)
 
 	def __init__(self, mylogger, network: Network, strategy_id:str):
 		super().__init__(strategy_id, network, mylogger)

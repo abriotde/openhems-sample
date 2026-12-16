@@ -181,26 +181,31 @@ def manage_schedules_page2(mode=0):
         st.warning("Erreur lors de la récupération des appareils programmables.")
         return
 
-    def on_node_change():
-        print("on_node_change(",")")
+    error = st.session_state.pop("program_error", None)
+    if error:
+        st.error(error, title="La programmation n'a pas été enregistrée")
 
+    changed = False
     for node_id, node in schedules.items():
-        timeout = node.get("timeout_dt", None)
-        if timeout is not None:
-            timeout = datetime.strptime(timeout, "%Y-%m-%d %H:%M")
         node["id"] = node_id
-        result = get_device_programm_component(node, on_node_change=on_node_change)
-        if result.node:
-            # print("Node: ", result.node)
-            duration = result.node.get("duration")
-            timeout = result.node.get("timeout")
-            if not timeout or timeout=="0": # "" when the field is cleared
-                timeout = None
-            else:
-                timeout = CastUtililty.to_type_datetime(timeout).strftime("%Y-%m-%d %H:%M")
-            print(" = ", duration, timeout)
-            OpenhemsHTTPServer.get_socket_client()\
-                .update_schedule(node_id, duration, timeout)
+        result = get_device_programm_component(node)
+        program = result.get("program")
+        if program:
+            send_program(node_id, dict(program))
+            changed = True
+    if changed: # Display the new state given by the core
+        st.rerun()
+
+def send_program(node_id, program):
+    """
+    Send to the core the programming asked for a device.
+    """
+    timeout = program.get("timeout")
+    program["timeout"] = None if not timeout or timeout=="0" else \
+        CastUtililty.to_type_datetime(timeout).strftime("%Y-%m-%d %H:%M")
+    answer = OpenhemsHTTPServer.get_socket_client().program_device(node_id, program)
+    if answer is not True:
+        st.session_state.program_error = str(answer)
 
 def main():
     """

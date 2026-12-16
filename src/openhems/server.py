@@ -153,6 +153,9 @@ class OpenHEMSServer:
 				myid = node.id
 				sc = node.get_schedule()
 				if sc is not None:
+					# A feedback switch regulates itself on its sensor.
+					sc.modes = list(strategy.PROGRAM_MODES) if not isinstance(node, FeedbackSwitch) \
+						else sc.modes
 					schedule[myid] = sc
 		return schedule
 

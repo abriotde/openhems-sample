@@ -71,6 +71,18 @@ class UnixSocketClient:
 			return "Fail update schedule: no response from server"
 		return resp.get("status") == "ok" or resp.get("error")
 
+	def program_device(self, schedule_id, program:dict):
+		"""
+		For the client, to program a device.
+		:param program: mode, and depending on it duration (s), energy (kWh),
+		  idle_delay (s), idle_power (W). Optional timeout ("%Y-%m-%d %H:%M").
+		:return: True, or an error message.
+		"""
+		resp = self.send_request(UnixSocketAction.UPDATE_SCHEDULE, program | {"id": schedule_id})
+		if not resp:
+			return "Fail update schedule: no response from server"
+		return resp.get("status") == "ok" or resp.get("error")
+
 	def get_timeline(self, hours_back=24):
 		"""
 		For the client, to ask when devices were on (past) and are planned to be (future).

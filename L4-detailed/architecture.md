@@ -174,7 +174,7 @@ class FeedbackSwitch {
   +setToMin() / setToMax()
 }
 class HeatingSystem
-class OpenHEMSSchedule {
+abstract class OpenHEMSSchedule {
   +duration : int
   +timeout : datetime
   +is_scheduled()
@@ -210,6 +210,10 @@ Battery <|-- FakeBattery
 OutNode <|-- Switch
 Switch <|-- FeedbackSwitch
 FeedbackSwitch <|-- HeatingSystem
+OpenHEMSSchedule <|-- DurationSchedule
+OpenHEMSSchedule <|-- EnergySchedule
+OpenHEMSSchedule <|-- CycleSchedule
+OpenHEMSSchedule <|-- CheapestSchedule
 Switch *-- OpenHEMSSchedule
 Node *-- "0..1" ApplianceConstraints
 ApplianceConstraints *-- DurationConstraint

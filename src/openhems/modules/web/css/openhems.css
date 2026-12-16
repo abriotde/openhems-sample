@@ -223,3 +223,53 @@ div.alert {
 .device {
 	border: solid black;
 }
+/* Device programming */
+.device [hidden] {
+	display: none !important;
+}
+.device .field {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	padding: 6px 0;
+}
+.device .field input, .device .field select {
+	padding: 6px;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+}
+.device .field select {
+	width: auto;
+}
+.device .field input[type=number] {
+	width: 6em;
+}
+.device .field svg, .device .field img {
+	width: 1.5em;
+	height: 1.5em;
+}
+.device .hint {
+	font-size: 0.85em;
+	opacity: 0.75;
+	margin: 0;
+}
+.device .status {
+	font-size: 0.85em;
+}
+.device .actions {
+	display: flex;
+	align-items: center;
+	gap: 1em;
+	padding: 6px 0;
+}
+.device .actions button {
+	padding: 8px 16px;
+	border: none;
+	border-radius: 4px;
+	background-color: #04704a;
+	color: white;
+	cursor: pointer;
+}
+.device .error {
+	color: #b00020;
+}

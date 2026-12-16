@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from openhems.unix_socket_server import UnixSocketServer
-from openhems.modules.network.schedule import OpenHEMSSchedule
+from openhems.modules.network.schedule import DurationSchedule
 
 
 class TestIpc(unittest.TestCase):
@@ -20,7 +20,7 @@ class TestIpc(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp)
         self.path = str(Path(tmp) / "t.sock")
-        self.schedule = {"a": OpenHEMSSchedule("a", "A")}
+        self.schedule = {"a": DurationSchedule("a", "A")}
         self.server = UnixSocketServer(self.schedule, None, socket_path=self.path)
         self.server.start()
         self.addCleanup(self._stop)
@@ -46,7 +46,9 @@ class TestIpc(unittest.TestCase):
         """get_schedule returns the JSON export of each schedule."""
         answer = json.loads(self.request({"action": "get_schedule"}))
         self.assertEqual(answer, {"a": {"name": "A", "duration": 0, "timeout": "0",
-                                        "timeout_dt": None}})
+                                        "timeout_dt": None, "mode": "duration",
+                                        "modes": ["duration"], "energy": 0.0,
+                                        "idle_delay": 0, "idle_power": 0}})
 
     # T-IPC-2 verifies IPC-D update_schedule
     def test_update_schedule(self):
@@ -54,8 +56,9 @@ class TestIpc(unittest.TestCase):
         answer = self.request({"action": "update_schedule", "id": "a", "duration": 600,
                                "timeout": "2030-01-02T03:04:59"})
         self.assertEqual(json.loads(answer), {"status": "ok"})
-        self.assertEqual(self.schedule["a"].duration, 600)
-        self.assertEqual(self.schedule["a"].timeout.strftime("%Y-%m-%d %H:%M"), "2030-01-02 03:04")
+        self.assertEqual(self.schedule["a"].current().duration, 600)
+        self.assertEqual(self.schedule["a"].current().timeout.strftime("%Y-%m-%d %H:%M"),
+                         "2030-01-02 03:04")
 
     # T-IPC-3 verifies IPC-D unknown action
     def test_unknown_action_closes_without_answer(self):
