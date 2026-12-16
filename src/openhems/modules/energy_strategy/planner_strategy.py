@@ -10,6 +10,8 @@ Principle (see openhems.modules.planner) :
    within the power the grid can supply.
  - Each cycle : devices which should run now are asked to be switched on, the others to be
    switched off. The arbiter decides what is really done.
+ - With `surplus` enabled, a scheduled device can also run outside of its plan when there is
+   enough real solar surplus (see surplus_reaction.py).
 It needs nothing external (no EMHASS, no Internet), but the history for the forecasts.
 
 #DONE: Implemented - Call - Conf - TestAuto - RunOk : 4/6
@@ -22,8 +24,9 @@ from openhems.modules.persistence import OptimizationRun
 from openhems.modules.planner import (
 	Need, HistoryProfile, build_slots, trim_slots, make_plan
 )
-from openhems.modules.util import ConfigurationManager, RECOVERABLE_ERRORS
+from openhems.modules.util import CastUtililty, ConfigurationManager, RECOVERABLE_ERRORS
 from .energy_strategy import EnergyStrategy
+from .surplus_reaction import SurplusReaction
 
 
 class PlannerStrategy(EnergyStrategy):
@@ -36,6 +39,8 @@ class PlannerStrategy(EnergyStrategy):
 	 - startPenalty : cost of a start, to avoid cutting a plan in many short runs (0.001).
 	   0 allows any cut: with 'slot: 15' a device can run a quarter here, an hour later...
 	 - historyDays : days of history used for forecasts (7)
+	 - surplus : run scheduled devices outside of the plan if there is solar surplus (False)
+	 - surplusDelay : seconds a surplus must last to start a device, or miss to stop it (120)
 	"""
 
 	def __init__(self, mylogger, network: Network,
@@ -49,6 +54,12 @@ class PlannerStrategy(EnergyStrategy):
 		start_penalty = configurationStrategy.get("startPenalty")
 		self.start_penalty = 0.001 if start_penalty is None else float(start_penalty) # 0 is valid
 		self.history_days = int(configurationStrategy.get("historyDays") or 7)
+		self.surplus = None
+		if CastUtililty.to_type_bool(configurationStrategy.get("surplus") or False):
+			delay = configurationStrategy.get("surplusDelay")
+			self.surplus = SurplusReaction(network, self.logger,
+				120 if delay is None else int(delay),
+				slot_minutes=self.slot_minutes, horizon_hours=self.horizon_hours)
 		self.plan = None
 		self._plan_inputs = None # Inputs of the plan, to not plan again if nothing changed
 		self.logger.info("PlannerStrategy(freq=%s, slot=%s, horizon=%sh)",
@@ -202,7 +213,17 @@ class PlannerStrategy(EnergyStrategy):
 		"""
 		if self.plan is None:
 			return cycle_duration
-		for node in self.get_nodes():
-			if self._is_plannable(node):
-				self.switch_schedulable(node, self.plan.is_on(node.id, now))
+		nodes = [node for node in self.get_nodes() if self._is_plannable(node)]
+		planned = {node.id: self.plan.is_on(node.id, now) for node in nodes}
+		on_surplus = set()
+		if self.surplus is not None:
+			on_surplus, stopped = self.surplus.update(nodes, planned, now)
+			if stopped:
+				# The device ran outside of its plan : plan again what is left.
+				self.next_eval_date = None
+		for node in nodes:
+			if node.id in on_surplus:
+				self.switch_schedulable(node, True, reason="Solar surplus")
+			else:
+				self.switch_schedulable(node, planned[node.id])
 		return cycle_duration

@@ -328,5 +328,143 @@ class TestPlannerStrategy(utils.TestStrategy):
         self.assertEqual([(e.source) for e in events], ["planner"])
 
 
+class TestSolarSurplus(utils.TestStrategy):
+    """
+    Live reaction to the solar surplus. 2000 W car, house consumes 300 W.
+    Buy 0.2 until 22h then 0.1, sell 0 : from 1000 W of surplus, running now costs
+    no more than waiting for off-peak hours.
+    """
+    NOON = datetime(2025, 4, 10, 12, 0, 0)
+
+    def setUp(self):  # pylint: disable=invalid-name
+        """Start a fake Home-Assistant."""
+        self.start_fake_ha(car=2000, heater=2000)
+
+    def start(self, *, car=None, heater=False, enabled=True):
+        """Init OpenHEMS with the planner and a car scheduled for 1 hour."""
+        path = ha_config(Path(self._tmp) / "openhems.yaml", self.ha,
+            strategies=[{"class": "planner", "id": "planner",
+                         "surplus": enabled, "surplusDelay": 120}])
+        conf = yaml.safe_load(path.read_text(encoding="utf-8"))
+        nodes = conf["network"]["nodes"]
+        nodes[0]["minPower"] = -6000
+        nodes[1] |= {"strategy": "planner"} | (car or {})
+        if heater:
+            nodes.append({"id": "heater", "class": "switch", "currentPower": "sensor.heater_power",
+                "maxPower": 2000, "isOn": "switch.heater", "strategy": "planner", "priority": 40})
+        path.write_text(yaml.safe_dump(conf), encoding="utf-8")
+        self.init(path, now=self.NOON)
+        names = ["car", "heater"] if heater else ["car"]
+        self.set_nodes_values(names, scheduled_durations=[HOUR] * len(names))
+        return self.app.server.strategies[0]
+
+    def at(self, seconds, surplus=None):
+        """Run a cycle 'seconds' after noon, with this surplus before our devices."""
+        if surplus is not None:
+            self.ha.solar = 300 + surplus
+        self.loop(now=self.NOON + timedelta(seconds=seconds))
+        return self.ha.state("switch.car")
+
+    def test_disabled_by_default(self):
+        """Without 'surplus: true' the plan alone decides."""
+        self.start(enabled=False)
+        self.at(30, 5000)
+        self.assertEqual(self.at(600), "off")
+
+    def test_starts_after_delay(self):
+        """The surplus has to last surplusDelay."""
+        self.start()
+        self.assertEqual(self.at(30, 2500), "off")
+        self.assertEqual(self.at(120), "off")
+        self.assertEqual(self.at(150), "on")
+        events = self.app.server.get_bd_server().getRepository().get_events(device="car")
+        self.assertEqual([e.reason for e in events], ["Solar surplus"])
+
+    def test_short_surplus_is_ignored(self):
+        """A surplus which disappears restarts the delay."""
+        self.start()
+        self.at(30, 2500)
+        self.at(90, 0)
+        self.assertEqual(self.at(160, 2500), "off")
+        self.assertEqual(self.at(280), "on")
+
+    def test_partial_surplus_as_cheap_as_offpeak(self):
+        """Half of the power from the sun at peak price is the off-peak price."""
+        self.start()
+        self.at(30, 1050)
+        self.assertEqual(self.at(150), "on")
+
+    def test_partial_surplus_too_expensive(self):
+        """Less than half : waiting for off-peak hours is cheaper."""
+        self.start()
+        self.at(30, 900)
+        self.assertEqual(self.at(600), "off")
+
+    def test_configured_threshold(self):
+        """surplusPower replaces the computed threshold."""
+        self.start(car={"surplusPower": 1500})
+        self.at(30, 1400)
+        self.assertEqual(self.at(600), "off")
+        self.at(630, 1600)
+        self.assertEqual(self.at(750), "on")
+
+    def test_stops_after_delay_and_plans_again(self):
+        """A cloud doesn't stop the car, a lasting one does, and the rest is planned again."""
+        strategy = self.start()
+        self.at(30, 2500)
+        self.assertEqual(self.at(150), "on")
+        self.assertEqual(self.at(180), "on")  # Its own consumption is not missing surplus
+        self.assertEqual(self.at(210, 0), "on")
+        self.assertEqual(self.at(270, 2500), "on")
+        self.assertEqual(self.at(400), "on")
+        self.assertEqual(self.at(430, 0), "on")
+        with patch.object(strategy, "eval", wraps=strategy.eval) as evaluation:
+            self.assertEqual(self.at(550), "off")
+            self.at(580)
+            self.assertEqual(evaluation.call_count, 1)
+
+    def test_continues_after_planned_period(self):
+        """At the end of a planned period, a device keeps running if there is surplus."""
+        strategy = self.start()
+        with patch("openhems.modules.planner.planning.Plan.is_on", return_value=True):
+            self.assertEqual(self.at(30, 2500), "on")
+        self.assertFalse(strategy.plan.is_on("car", self.NOON + timedelta(seconds=60)))
+        self.assertEqual(self.at(60), "on")
+
+    def test_not_scheduled(self):
+        """Only devices the user scheduled are started."""
+        self.start()
+        self.set_nodes_values(["car"], scheduled_durations=[0])
+        self.at(30, 5000)
+        self.assertEqual(self.at(600), "off")
+
+    def test_stops_when_duration_is_done(self):
+        """Surplus never makes a device run longer than asked."""
+        self.start()
+        self.at(30, 2500)
+        self.assertEqual(self.at(150), "on")
+        self.at(150 + HOUR + 60)
+        self.assertEqual(self.at(150 + HOUR + 120), "off")
+
+    def test_one_at_a_time_by_priority(self):
+        """Surplus for one device only goes to the highest priority."""
+        self.start(heater=True)
+        self.at(30, 2500)
+        self.assertEqual(self.at(150), "on")
+        self.at(400)
+        self.at(700)
+        self.assertEqual(self.ha.state("switch.heater"), "off")
+
+    def test_second_device_waits_its_own_delay(self):
+        """With surplus for both, the second starts only after seeing the effect of the first."""
+        self.start(heater=True)
+        self.at(30, 4500)
+        self.assertEqual(self.at(150), "on")
+        self.assertEqual(self.ha.state("switch.heater"), "off")
+        self.at(180)
+        self.at(310)
+        self.assertEqual(self.ha.state("switch.heater"), "on")
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -99,6 +99,8 @@ class Switch(OutNode):
 			strategy_id = self.network.getDefaultStrategy().id
 		self.strategy_id = strategy_id
 		self._priority = priority
+		# W of solar surplus needed to run it outside of its plan. None : computed.
+		self.surplus_power = None
 
 	def get_feeder(self, source_type):
 		"""

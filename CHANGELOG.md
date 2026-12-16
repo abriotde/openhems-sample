@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+### Improvement
+* Core : Planner strategy : live reaction to solar surplus (`surplus: true`). A scheduled device can run outside of its plan when there is enough surplus: `surplusPower` if set, else its max power, or enough to cost no more than in the cheapest hours.
+
 ## 0.4.2 - 2026-12-16
 ### FIX
 * FIX notifications pb

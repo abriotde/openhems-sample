@@ -412,6 +412,9 @@ class HomeStateUpdater:
 			if strategy_id is None:
 				strategy_id = self.network.getDefaultStrategy().id
 			node = Switch(node, is_on, strategy_id=strategy_id, priority=priority)
+			surplus_power = node_conf.get("surplusPower")
+			if surplus_power not in (None, ''):
+				node.surplus_power = CastUtililty.to_type_int(surplus_power)
 			node = self._get_feedback_switch(node, node_conf)
 			condition = node_conf.get('condition', None)
 			if condition is not None:

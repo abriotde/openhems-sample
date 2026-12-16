@@ -136,6 +136,17 @@
               "id": {
                 "type": "string",
                 "description": "Uniq Id of the strategy"
+              },
+              "surplus": {
+                "type": "boolean",
+                "default": false,
+                "description": "planner only: run scheduled devices outside of the plan when there is enough solar surplus"
+              },
+              "surplusDelay": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 120,
+                "description": "planner only: seconds a surplus must last to start a device, or miss to stop it"
               }
             },
             "required": ["class", "id"],
@@ -179,6 +190,11 @@
               "minPower": {
                 "type": "number",
                 "description": "Minimal power in Watt"
+              },
+              "surplusPower": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Solar surplus (W) needed to run the switch outside of its plan. If not set, it is computed from maxPower and prices."
               },
               "powerMargin": {
                 "type": "number",

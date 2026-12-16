@@ -153,6 +153,18 @@ Parameters:
 
 * *historyDays* : Days of history used for forecasts (default 7).
 
+* *surplus* : React to the real solar surplus, on top of the plan (default False). See below.
+
+* *surplusDelay* : Seconds the surplus must last before starting a device, and must be missing before stopping it (default 120).
+
+With `surplus: true`, a scheduled device can also run outside of its planned slots. Each loop, OpenHEMS looks at the power exported to the grid (negative `currentPower` of the `PublicPowerGrid`, never more than the production of the solar panels if they are declared), and there is enough surplus for a device if:
+
+* *surplusPower* is set on the device: the surplus is at least this number of Watts.
+* Else, the surplus covers all the power of the device (`maxPower` to start it, its current power once on).
+* Else, the surplus covers enough of it for the run to cost no more than in the cheapest hours before the deadline. The covered part costs the sell price, the rest the buy price, over the remaining duration. Example: 0.20 in peak hours, 0.10 in off-peak hours, nothing earned by selling: a 2000 W device starts from 1000 W of surplus.
+
+Devices start one at a time, by priority. When a device stops running on surplus, what is left of its duration is planned again.
+
 swithoff
 ________
 

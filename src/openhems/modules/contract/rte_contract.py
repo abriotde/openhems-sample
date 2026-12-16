@@ -57,8 +57,6 @@ class RTETempoContract(RTEContract):
 			f"colorRanges={self.color_ranges}, "
 			f"color={self.color}, colorNext={self.color_next})")
 
-	# idClient = "4c8e84ae-4c0a-4f00-838a-66ca6bc3a7b4"
-	# idSecret = "f1a76990-3e0c-4b03-bc5e-87f94afdb956"
 	# url = "https://digital.iservices.rte-france.com/open_api/tempo_like_supply_contract/v1"
 	# https://www.api-couleur-tempo.fr/api
 	def call_api_rte_tempo(self, day):

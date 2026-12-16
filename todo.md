@@ -52,14 +52,8 @@ Good "first issue" and "help wanted" labels.
 
 ### Core
 
-* Done: The minPower constraint crashes (node.py:90). The error message is built from a tuple, which raises TypeError. Your voiture has minPower: 1, so once it's on and draws less than that for 60 s (battery full, for example), each cycle stops before the strategies run. No device gets switched on or off by them, including at the end of off-peak hours.
-* Done: The power margin can be exceeded (energy_strategy.py:85 and 263). StrategyNode receives the logger as its isOn value, so the margin isn't always reduced after switching a device on. With 3000 W available, my test switched on two 2000 W devices. The overload check should only catch this on the next cycle.
-* Your off-peak hours can be ignored (rte_contract.py:239-241, generic_contract.py:43-46). The code reads offpeakHoursRanges or hoursRanges, while the defaults and schema use offpeakhoursranges. With rteheurescreuses, the prices are lost too. rtetempo isn't affected.
-
 ### IHM
 
-* Done: A programmed duration can be reset (Dashboard.py:199-209). result.node keeps its value between page refreshes, so each refresh sends the old duration to the core again. This can overwrite the countdown, for example when you change another device.
-* Done: Large replies from the core are cut off (unix_socket_client.py:39, outside web/). It reads at most 8192 bytes in one go. Confirmed: a list of 600 names comes back as None, and a long schedule list would too.
 * The assistant loses most of what you enter (02_Configuration.py:116-143). Only devices are saved; solar panels, battery and electricity contract are dropped, as are minimum power and minimum duration.
 * The assistant lists the wrong things (home_assistant_api.py:146). It calls /components, which returns integrations, not entities such as sensor.xxx. /states is the call that returns entities.
 * The VPN page crashes (03_VPN.py:13). Confirmed: st.session_state.context is never set anywhere.
@@ -81,8 +75,6 @@ Good "first issue" and "help wanted" labels.
 
 ### IHM
 
-* Done: Device ID and name: they look swapped when saving (lines 133-134).
-* Done: No timeout set: the dashboard probably shows "Before null" (streamlit_component.js:29).
 * YAML typo: a syntax error in the editor crashes the page, because only schema errors are caught (02_Configuration.py:703).
 * Off-peak strategy: it is never offered, because contract is a dictionary but is compared with names (line 231).
 * Timeline page: it only finds timeline_data.json if the server is started from src/.
@@ -100,14 +92,13 @@ Good "first issue" and "help wanted" labels.
 ### Core
 
 * rte_contract.py:60-61 has an API client ID and secret in comments. If they're real, revoke them, since removing the lines won't erase them from Git history.
-* A specific phone's ID is hardcoded for notifications (home_assistant_api.py:196).
 
 ### IHM
 
-* Done: web_pyramid.py appears to be the old interface, since nothing imports it. Its templates/ and js/params.js could probably go with it.
 * trad() and load_translations() are never called, and the path they use is wrong (src/src/...).
 * manage_schedules_page() and its helpers in Dashboard.py were replaced by manage_schedules_page2().
 
 
 * Next I'd suggest adding a live solar-surplus reaction on top of the plan, or a page to show the plan.
 * Use of pulp (LP modeler)
+

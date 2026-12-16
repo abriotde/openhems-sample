@@ -76,7 +76,7 @@ class EnergyStrategy:
 		return self.network.arbiter.submit(node, on, self.strategy_id, reason,
 			register=register, persistent=persistent)
 
-	def _switch_schedulable_witch_is_off(self, node, do_switch_on):
+	def _switch_schedulable_witch_is_off(self, node, do_switch_on, reason):
 		"""
 		Like switchSchedulable() but for node off and switchable
 		"""
@@ -86,16 +86,18 @@ class EnergyStrategy:
 				self.logger.info(why)
 				return False
 			self.logger.info("Ask to switch on '%s'.", node.id)
-			return self.request(node, True, "Scheduled, power margin available", register=True)
+			return self.request(node, True, reason, register=True)
 		self.logger.debug("Node '%s' is off.", node.id)
 		return False
 
-	def switch_schedulable(self, node, do_switch_on, persistent:bool=False):
+	def switch_schedulable(self, node, do_switch_on, persistent:bool=False,
+			reason:str="Scheduled, power margin available"):
 		"""
 		Ask to switch on or off a node, according to its schedule.
 		param node: Node to switch on
 		param doSwitchOn: Set if we want to switch on or off
 		param persistent: Retry each cycle until it is switched off.
+		param reason: Why we switch on (Recorded in history).
 		return: True if node is on (or asked to be switched on)
 		"""
 		if node.is_switchable():
@@ -112,7 +114,7 @@ class EnergyStrategy:
 						node.id, node.get_schedule().duration)
 					return True
 			else:
-				return self._switch_schedulable_witch_is_off(node, do_switch_on)
+				return self._switch_schedulable_witch_is_off(node, do_switch_on, reason)
 		else:
 			self.logger.debug("switchOn() : Node is not switchable : %s.", node.id)
 		return False
