@@ -34,6 +34,8 @@ jobs:
           echo "IMAGE_NAME_LOWER=${GITHUB_REPOSITORY,,}" >>${GITHUB_ENV}
       - name: Checkout the repository
         uses: actions/checkout@main
+        with:
+          submodules: true
       - name: Set up QEMU
         uses: docker/setup-qemu-action@master
       - name: Set up Docker Buildx
