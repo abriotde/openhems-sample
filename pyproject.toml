@@ -1,6 +1,6 @@
 [project]
 name = "openhems"
-version = "0.4.2"
+version = "0.4.3"
 dynamic = [
 	# "version" # , "description"
 ]
