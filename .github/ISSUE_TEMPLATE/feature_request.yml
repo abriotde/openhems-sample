@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest an idea, a new integration, a tariff or a strategy.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe your situation and the problem, not only the solution (devices, tariff, solar panels, battery...).
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like OpenHEMS to do?
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - "I can beta-test it"
+        - "I can write the code"
+        - "I can only suggest it"

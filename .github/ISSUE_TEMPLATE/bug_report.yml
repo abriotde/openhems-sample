@@ -1,0 +1,63 @@
+name: Bug report
+description: Something doesn't work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem!
+        **Remove all secrets** (tokens, passwords, API keys) from what you paste below.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OpenHEMS version
+      description: "Version of the Home Assistant add-on, or the output of `pip show openhems`."
+      placeholder: "0.4.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is OpenHEMS installed?
+      options:
+        - Home Assistant add-on
+        - Docker
+        - From source / pip
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Home automation system
+      options:
+        - Home Assistant
+        - Domoticz (beta)
+        - Jeedom (beta)
+    validations:
+      required: true
+  - type: input
+    id: strategy
+    attributes:
+      label: Strategy and contract
+      description: Which strategy (offpeak, planner, emhass...) and which electricity contract are you using?
+      placeholder: "offpeak + RTE Tempo"
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration (secrets removed)
+      description: The relevant part of your `openhems.yaml`.
+      render: yaml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "A few lines before and after the problem. Set `server.loglevel: debug` for more details."
+      render: shell
