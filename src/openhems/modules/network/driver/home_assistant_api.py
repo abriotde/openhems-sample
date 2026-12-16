@@ -62,10 +62,9 @@ class HomeAssistantAPI(HomeStateUpdater):
 
 	def list_components(self):
 		"""
-		Print Home-Assistant components list.
+		Return Home-Assistant entities ids list (Used by the configuration assistant).
 		"""
-		response = self.call_api("/components")
-		return response
+		return sorted(self._fetch_all())
 
 	def _send_switch(self, nameid, is_on):
 		expect_str = "on" if is_on else "off"

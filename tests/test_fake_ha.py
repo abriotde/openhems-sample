@@ -240,7 +240,7 @@ class TestFakeHA(utils.TestStrategy):
     def test_list_components(self):
         """listComponents() returns the HA components."""
         self.init(self.conf(), now=datetime(2025, 4, 10, 23, 0, 0))
-        self.assertEqual(self.get_network().list_components(), self.ha.components)
+        self.assertEqual(self.get_network().list_components(), sorted(self.ha.states))
 
     def test_removed_entity_has_no_stale_value(self):
         """An entity removed from HA raise on use, it's last value is not kept."""
