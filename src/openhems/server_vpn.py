@@ -6,14 +6,17 @@ This is the OpenHEMS module. It aims to give
 More informations on https://openhomesystem.com/
 """
 
-import sys
 import logging
-from pathlib import Path
-OPENHEMS_PATH = Path(__file__).parents[1]
-sys.path.append(str(OPENHEMS_PATH))
-# pylint: disable=wrong-import-position
 from openhems.modules.web.driver_vpn import VpnDriverIncronServer
+
 logger = logging.getLogger(__name__)
 
-server = VpnDriverIncronServer(logger)
-server.run_server()
+def main():
+	"""
+	Run the VPN server (Command 'openhems-vpn-server')
+	"""
+	server = VpnDriverIncronServer(logger)
+	server.run_server()
+
+if __name__ == "__main__":
+	main()

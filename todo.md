@@ -30,6 +30,21 @@
 # To Check
 - Works with hybrid and standard inverters
 
+# Comunity
+
+* Community files:
+CONTRIBUTING.md (move the dev section there), CODE_OF_CONDUCT.md and SECURITY.md, so GitHub shows its "Community standards" checklist.
+Issue templates in .github/ISSUE_TEMPLATE/ for bugs and feature requests, which ask for the version, config and log lines. Today people send logs ad hoc, and the template would have saved us a round trip.
+Good "first issue" and "help wanted" labels.
+* Releases: your CHANGELOG is detailed. Publishing it as GitHub Releases per version, and keeping the PyPI version in sync, helps users and the add-on. As of earlier, PyPI had 0.4.1 while this tree already contains later work.
+* Quality signals: pylint.yml and codecov.yml already exist. Now that pylint is at 10/10 with no disables, adding a pylint badge and making the check fail below 10 would be a good selling point. CI should run on uv sync plus pytest, as the README says.
+* Easier adoption:
+ - A short demo GIF or video in English (the existing video is in French).
+ - Presence in the Home Assistant community forum, Reddit r/homeassistant and r/solar, and the HACS and "awesome-home-assistant" lists.
+ - A docker run one-liner for people without HAOS.
+* Beta-testers for Domoticz and Jeedom: a pinned GitHub Discussion thread titled "Beta test: Domoticz/Jeedom" with a checklist would help. These are the integrations most likely to bring new users.
+* Docs: features.md, todo.md and L1–L6 hold specification material. Link to what is useful and move the rest under docs/. The repo root is crowded: listExeFiles.sh, main.build, venvemhass, openhems.db and coverage.xml are build or runtime files that shouldn't be tracked or visible.
+* Security: the docs flag that the config editor in the web UI has no authentication (finding F-019). Before promoting the project widely, add at least a warning in the README and a recommendation to run behind a reverse proxy. You already have a reverse-proxy-https folder.
 
 # Report
 
@@ -92,25 +107,6 @@
 * Done: web_pyramid.py appears to be the old interface, since nothing imports it. Its templates/ and js/params.js could probably go with it.
 * trad() and load_translations() are never called, and the path they use is wrong (src/src/...).
 * manage_schedules_page() and its helpers in Dashboard.py were replaced by manage_schedules_page2().
-
-
-The problem today
-Each strategy switches devices itself, one after another. Priority between strategies depends on their order in the configuration, a device with no strategy can be driven by several of them, and safety rules are spread across the server, strategies and nodes.
-What I suggest
-Planner (every 15–60 min)   prices + solar forecast + needs → plan per time slot
-Controller (every cycle)    plan + live power → requested states
-Arbiter (single)            overload, min/max durations, priority → commands
-Updater (as today)          Home Assistant
-Describe needs, not strategies: "the car needs 10 kWh by 7:00, can be interrupted, 2 kW". Off-peak, solar surplus and Tempo then become inputs to one cost calculation.
-One price timeline: buy and sell price per slot. EMHASS can remain an optional planner, with a simple "cheapest slots first" one as the default.
-Record history: persistence is currently inactive, so you can't measure whether a change saves money or forecast your usage.
-Fix these first
-I found these by reading the code; I haven't run tests to confirm them.
-Devices can stay disabled after an overload (src/openhems/server.py:213). A device is re-enabled only if its maximum power is larger than the margin, so the test looks reversed.
-EMHASS can switch off other strategies' devices (src/openhems/modules/energy_strategy/emhass_strategy.py:122). With no plan, it calls network.switchOffAll().
-The optimization reruns every cycle while anything is scheduled (src/openhems/modules/energy_strategy/energy_strategy.py:164). self.deferables is emptied before the comparison, so everything always looks new.
-
-
 
 
 * Next I'd suggest adding a live solar-surplus reaction on top of the plan, or a page to show the plan.

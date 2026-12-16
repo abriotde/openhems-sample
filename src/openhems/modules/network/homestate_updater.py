@@ -9,7 +9,7 @@ import re
 import time
 from openhems.modules.util import (
 	ConfigurationManager, ConfigurationException,
-	CastException, CastUtililty, HoursRanges
+	CastException, CastUtililty, HoursRanges, OpenHEMSException
 )
 from .node import ApplianceConstraints
 from .outnode import (
@@ -25,7 +25,7 @@ POWER_MARGIN: Final[int] = 10 # Margin of power consumption for security
 # First number of a value with unit. Exp: "-12.5 Watt", "55%"
 REGEXP_NUMBER = re.compile(r"^\s*(-?[0-9]+(?:\.[0-9]+)?)")
 
-class HomeStateUpdaterException(Exception):
+class HomeStateUpdaterException(OpenHEMSException):
 	"""
 	Custom Configuration exception.
 	"""
@@ -235,8 +235,7 @@ class HomeStateUpdater:
 		r_is_on = node.is_on()
 		if is_on!=r_is_on and node.is_switchable():
 			self.logger.debug("switchOn(%s, %s)", is_on, node)
-			# pylint: disable=protected-access
-			nameid = node._is_on.get_name_id() # (Should do in an other way?)
+			nameid = node.get_is_on_name_id()
 			return is_on if self._send_switch(nameid, is_on) else (not is_on)
 		return r_is_on
 

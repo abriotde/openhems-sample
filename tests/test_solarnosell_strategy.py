@@ -2,13 +2,9 @@
 """
 Test AnnealingStrategy class, 
 """
-import sys
 import unittest
-from pathlib import Path
 import logging
-# pylint: disable=wrong-import-position, import-error
-sys.path.append(str(Path(__file__).parents[0]))
-import utils
+from tests import utils
 
 logger = logging.getLogger(__name__)
 

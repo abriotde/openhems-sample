@@ -6,18 +6,12 @@ It is a back application of Home-Assistant.
 More informations on https://openhomesystem.com/
 """
 
-import sys
 import logging
 from threading import Thread
 import argparse
 import threading
 import traceback
 from pathlib import Path
-# pylint: disable=wrong-import-position
-ROOT_PATH = Path(__file__).parents[3]
-OPENHEMS_PATH = Path(__file__).parents[1]
-sys.path.append(str(OPENHEMS_PATH))
-# pylint: disable=wrong-import-position
 from openhems.modules.network.driver.home_assistant_api import HomeAssistantAPI
 from openhems.modules.network.driver.domoticz_api import DomoticzAPI
 from openhems.modules.network.driver.jeedom_api import JeedomAPI
@@ -27,7 +21,7 @@ from openhems.unix_socket_server import UnixSocketServer
 from openhems.modules.web import OpenhemsHTTPServer
 from openhems.modules.util import (
 	ConfigurationManager, ConfigurationException,
-	CastUtililty, CastException, get_logger
+	CastUtililty, CastException, get_logger, RECOVERABLE_ERRORS
 )
 from openhems.server import OpenHEMSServer
 
@@ -85,7 +79,6 @@ class OpenHEMSApplication:
 		self.logger = get_logger(loglevel, logformat, logfile, in_docker)
 		self.logger.info("Load YAML configuration from '%s'.",yaml_conf_filepath)
 		self.server:OpenHEMSServer = None
-		# pylint: disable=broad-exception-caught
 		try:
 			network = self.get_network_from_configuration(self.logger, configurator)
 			self.server = OpenHEMSServer(self.logger, network, configurator)
@@ -132,7 +125,7 @@ class OpenHEMSApplication:
 				logger=self.logger
 			)
 			socket.start()
-		except Exception as e: # pylint: disable=broad-exception-caught
+		except RECOVERABLE_ERRORS as e:
 			self.logger.error("Error occurred while starting management server: %s", e)
 		if event:
 			event.set()
@@ -141,7 +134,7 @@ class OpenHEMSApplication:
 			# server.run() is infinite loop (never give hand back)
 			try:
 				self.server.run()
-			except Exception as e: # pylint: disable=broad-exception-caught
+			except RECOVERABLE_ERRORS as e:
 				self.logger.error("Error occurred while running management server: %s", e)
 		else:
 			self.logger.error(

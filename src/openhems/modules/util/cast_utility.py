@@ -5,12 +5,13 @@ Usefull function for standard usages
 import json
 from datetime import datetime, timedelta
 import re
+from .error import OpenHEMSException
 
 REGEXP_TIME = re.compile("^([0-9]{1,2})(h|:)([0-9]{1,2})((m|:)[0-9]{2}(s?))?")
 REGEXP_FLOAT = re.compile("^[0-9]+(.[0-9]*)??$")
 
 
-class CastException(Exception):
+class CastException(OpenHEMSException):
 	"""
 	Custom Home-Assitant excepton to be captured.
 	"""

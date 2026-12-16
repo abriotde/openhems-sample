@@ -5,7 +5,6 @@ Check common functionnality
 """
 
 import os
-import sys
 import tempfile
 from pathlib import Path
 import unittest
@@ -13,17 +12,12 @@ import logging
 import pandas
 import requests
 import yaml
-# pylint: disable=import-error
-import utils
-# pylint: disable=wrong-import-position
-ROOT_PATH = Path(__file__).parents[1]
-sys.path.append(str(ROOT_PATH / "src"))
+from tests import utils
 from openhems.modules.energy_strategy.driver.emhass_adapter import (
     Deferrable,
     EmhassAdapter
 )
-# pylint: disable=wrong-import-position, import-error
-sys.path.append(str(Path(__file__).parents[0]))
+ROOT_PATH = Path(__file__).parents[1]
 
 EMHASS_CONFIG_FILE = ROOT_PATH / "tests/data/openhems_test_emhass.yaml"
 SECRET_CONFIG_FILE = ROOT_PATH / "config/openhems.secret.yaml"

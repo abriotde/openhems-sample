@@ -13,7 +13,6 @@ import pandas as pd
 from openhems.modules.util import CastUtililty
 # from .homestate_updater import HomeStateUpdater
 
-# pylint: disable=too-few-public-methods
 class Feeder:
 	"""
 	Abstract class to reprensent the concept:
@@ -34,7 +33,19 @@ class Feeder:
 		"""
 		return self.value
 
-# pylint: disable=too-few-public-methods
+	def set_value(self, value):
+		"""
+		Set the value. Default implementation just stores it
+		 (Feeders linked to a device override it to really send the order).
+		"""
+		self.value = value
+
+	def get_name_id(self):
+		"""
+		Return the name of the entity behind this feeder, None if there is not.
+		"""
+		return None
+
 class SourceFeeder(Feeder):
 	"""
 	Get value from Network.
@@ -70,7 +81,6 @@ class SourceFeeder(Feeder):
 	def __str__(self):
 		return "SourceFeeder("+self.nameid+")"
 
-# pylint: disable=too-few-public-methods
 class ConstFeeder(Feeder):
 	"""
 	This is for value wich are constant.
@@ -147,11 +157,6 @@ class StateFeeder(ConstFeeder):
 	(Like a ConstFeeder that we can change)
 	"""
 
-	def set_value(self, value):
-		"""
-		Change the value to new one.
-		"""
-		self.value = value
 	def __str__(self):
 		return "StateFeeder("+str(self.value)+")"
 

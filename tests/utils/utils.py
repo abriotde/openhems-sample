@@ -3,19 +3,17 @@ Utils classes for tests
 """
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 import datetime
 import logging
 from pathlib import Path
 from unittest.mock import patch
-# pylint: disable=wrong-import-position, import-error
-ROOT_PATH = Path(__file__).parents[2]
-sys.path.append(str(ROOT_PATH / "src"))
 from openhems.main import OpenHEMSApplication
 from openhems.modules.util import DATETIME_PRINT_FORMAT
 from .fake_ha import FakeHA
+
+ROOT_PATH = Path(__file__).parents[2]
 
 logger = logging.getLogger(__name__)
 

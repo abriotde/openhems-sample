@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/abriotde/openhems-sample/discussions
+    about: Ask a question, share your configuration or suggest an idea in the discussions.
+  - name: Documentation
+    url: https://openhems.readthedocs.io/en/latest/
+    about: Installation, configuration of nodes and strategies.
+  - name: Security problem
+    url: https://github.com/abriotde/openhems-sample/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue.

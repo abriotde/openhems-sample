@@ -4,16 +4,13 @@ History : power, prices and switching decisions are recorded in the database.
 Scenarios use the fake Home-Assistant (tests/utils/fake_ha.py), like test_fake_ha.py.
 """
 import sqlite3
-import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 import yaml
-# pylint: disable=wrong-import-position, import-error
-sys.path.append(str(Path(__file__).parents[0]))
-import utils
-from utils.fake_ha import ha_config
+from tests import utils
+from tests.utils.fake_ha import ha_config
 from openhems.modules.persistence import (
     SqliteRepository, EventDB, EventType, SampleDB, PriceDB, RecordDB
 )

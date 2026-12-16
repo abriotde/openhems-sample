@@ -1,0 +1,29 @@
+api:
+  long_lived_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjY2ZiNmEzNWNkZmE0MjJlYTBkZjAwZjczNGRjZGMwMSIsImlhdCI6MTc4MTIwNjcwMywiZXhwIjoyMDk2NTY2NzAzfQ.0TYNd_B52-nZ66d0OHdcrgGQuAwao69oP1OWxKPks_U
+  ssl_certificate: Your SSL Certificate
+network:
+  nodes:
+  - class: PublicPowerGrid
+    contract:
+      class: RTETempo
+      offpeakhoursranges:
+      - 22h05 - 6h
+    currentPower: sensor.lixee_zlinky_tic_puissance_apparente
+    id: linky
+    maxPower: 9000
+    minPower: 0
+    powerMargin: 2500
+  - class: switch
+    constraints:
+      minPower: 1
+      minPowerDelay: 60
+    currentPower: sensor.voiture_puissance
+    id: voiture
+    isOn: switch.voiture
+    maxPower: 2300
+    strategy: offpeak
+server:
+  loglevel: debug
+  strategies:
+  - class: offpeak
+    id: offpeak

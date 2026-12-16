@@ -4,14 +4,11 @@ The arbiter is the only one which gives orders to devices :
 strategies only send requests (see src/openhems/modules/arbiter/arbiter.py).
 Scenarios use the fake Home-Assistant (tests/utils/fake_ha.py).
 """
-import sys
 import unittest
 from datetime import datetime
 from pathlib import Path
-# pylint: disable=wrong-import-position, import-error
-sys.path.append(str(Path(__file__).parents[0]))
-import utils
-from utils.fake_ha import ha_config
+from tests import utils
+from tests.utils.fake_ha import ha_config
 
 NIGHT = datetime(2025, 4, 10, 23, 0, 0)  # Off-peak (22h-6h)
 

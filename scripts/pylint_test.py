@@ -4,6 +4,7 @@ Script used to test pylint compliance of this project and correct it.
 """
 import os
 import re
+import sys
 import json
 from pathlib import Path
 
@@ -50,7 +51,7 @@ def analyze_folder(folder):
 	"""
 	Analyze with "pylint" all python gited files
 	"""
-	stream = os.popen('pylint $(git ls-files \''+str(folder)+'*.py\')')
+	stream = os.popen(PYLINT+' $(git ls-files \''+str(folder)+'*.py\')')
 	for line in stream.readlines():
 		print(line)
 		# pylint: disable=pointless-string-statement
@@ -106,6 +107,10 @@ def finalyze():
 # snake_case_conversion = initSnakeCaseConversion()
 
 ROOT_PATH = Path(__file__).parents[1]
+# Use the pylint of the project virtual environment (not the system one, which can't import
+#  the dependencies of the project), else the imports of third-party libraries fail.
+_VENV_PYTHON = ROOT_PATH / ".venv/bin/python"
+PYLINT = f"{_VENV_PYTHON if _VENV_PYTHON.is_file() else sys.executable} -m pylint"
 # analyzeFolder(ROOT_PATH / "src/openhems")
 # analyzeFolder(ROOT_PATH/"scripts")
 # analyzeFolder(ROOT_PATH/"tests")
@@ -114,9 +119,9 @@ def pylint():
 	Launch pylint on all project and print results.
 	"""
 	cmds = [
-		"pylint  --fail-under=9.9 $(git ls-files '*.py')",
-		"pylint --fail-under=9.9 --rcfile=src/openhems/modules/web/.pylintrc src/openhems/modules/web/",
-		"pylint --fail-under=9.9 --rcfile=src/openhems/modules/web/.pylintrc tests"
+		PYLINT+" --fail-under=9.9 $(git ls-files '*.py')",
+		PYLINT+" --fail-under=9.9 --rcfile=src/openhems/modules/web/.pylintrc src/openhems/modules/web/",
+		PYLINT+" --fail-under=9.9 --rcfile=src/openhems/modules/web/.pylintrc tests"
 	]
 	for cmd in cmds:
 		stream = os.popen(cmd)

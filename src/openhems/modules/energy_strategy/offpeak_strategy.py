@@ -13,7 +13,6 @@ from .energy_strategy import EnergyStrategy
 
 TIMEDELTA_0 = timedelta(0)
 
-# pylint: disable=broad-exception-raised
 class OffPeakStrategy(EnergyStrategy):
 	"""
 	This is in case we just base on "off-peak" range hours to control output.

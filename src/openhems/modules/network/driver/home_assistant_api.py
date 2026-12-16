@@ -6,6 +6,7 @@ It access to this by the API using URL and long_lived_token
 
 import os
 import json
+import hashlib
 import requests
 from openhems.modules.network import (
 	HomeStateUpdater, HomeStateUpdaterException
@@ -93,7 +94,11 @@ class HomeAssistantAPI(HomeStateUpdater):
 		"""
 		data = {
 			"message":message,
-			"title":"Notification from OpenHEMS."
+			"title":"Notification from OpenHEMS.",
+			# A stable id per message : The same message replaces the previous notification
+			#  in Home-Assistant instead of stacking up (Ex: "Start OpenHEMS." on each restart).
+			"data": {"notification_id": "openhems_"+hashlib.sha1(
+				str(message).encode("utf-8")).hexdigest()[:12]}
 		}
 		self.call_api("/services/notify/persistent_notification", data=data)
 		data = {

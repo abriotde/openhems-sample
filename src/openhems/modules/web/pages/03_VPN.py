@@ -2,7 +2,7 @@
 VPN control page for OpenHEMS web interface:
 """
 
-import streamlit as st  # pylint: disable=E0401
+import streamlit as st
 
 def vpn_control():
     """

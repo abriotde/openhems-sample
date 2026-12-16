@@ -22,7 +22,7 @@ from openhems.modules.persistence import OptimizationRun
 from openhems.modules.planner import (
 	Need, HistoryProfile, build_slots, trim_slots, make_plan
 )
-from openhems.modules.util import ConfigurationManager
+from openhems.modules.util import ConfigurationManager, RECOVERABLE_ERRORS
 from .energy_strategy import EnergyStrategy
 
 
@@ -70,10 +70,9 @@ class PlannerStrategy(EnergyStrategy):
 		"""
 		last = [default]
 		def price(when):
-			# pylint: disable=broad-exception-caught
 			try:
 				last[0] = function(attime=when)
-			except Exception as e:
+			except RECOVERABLE_ERRORS as e:
 				self.logger.debug("PlannerStrategy : no price at %s (%s)", when, e)
 			return last[0]
 		return price
@@ -180,12 +179,11 @@ class PlannerStrategy(EnergyStrategy):
 		repository = self._repository()
 		if repository is None or not self.plan.nodes:
 			return
-		# pylint: disable=broad-exception-caught
 		try:
 			repository.save_optimization(OptimizationRun(
 				None, now, now, self.strategy_id,
 				int((time.time() - started) * 1000), self.plan.cost))
-		except Exception as e:
+		except RECOVERABLE_ERRORS as e:
 			self.logger.debug("PlannerStrategy : fail to record the plan : %s", e)
 
 	def get_planned_periods(self, now):

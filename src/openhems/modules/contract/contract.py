@@ -11,7 +11,6 @@ from .sobry_contract import SobryContract
 from .frank_contract import FrankContract
 
 
-# pylint: disable=too-few-public-methods
 class Contract:
 	"""
 	Main super lass for contracts

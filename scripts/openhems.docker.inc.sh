@@ -27,7 +27,7 @@ After = docker.target
 
 [Service]
 # User=openhems
-ExecStart = $OPENHEMS_PATH/src/openhems/main.py
+ExecStart = $OPENHEMS_PATH/.venv/bin/python3 -m openhems
 StandardOutput=append:$OPENHEMS_LOGPATH/openhems_vpn.service.log
 StandardError=append:$OPENHEMS_LOGPATH/openhems_vpn.service.error.log
 SyslogIdentifier=OpenHEMS

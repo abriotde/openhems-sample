@@ -4,7 +4,7 @@ OpenHEMS specific Streamlit component for device programming.
 
 import pathlib
 import base64
-import streamlit as st # pylint: disable=E0401
+import streamlit as st
 
 PATH = pathlib.Path(__file__).parent.parent.resolve()
 

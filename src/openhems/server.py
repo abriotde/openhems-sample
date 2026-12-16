@@ -11,7 +11,7 @@ from openhems.modules.energy_strategy import (
 from openhems.modules.network import HomeStateUpdaterException
 from openhems.modules.util import (
 	CastUtililty, ConfigurationManager, ConfigurationException,
-	CastException
+	CastException, RECOVERABLE_ERRORS
 )
 from openhems.modules.network import (
 	FeedbackSwitch, ConstraintsException
@@ -189,7 +189,7 @@ class OpenHEMSServer:
 		for strategy in self.strategies:
 			try:
 				periods = strategy.get_planned_periods(now)
-			except Exception as e: # pylint: disable=broad-exception-caught
+			except RECOVERABLE_ERRORS as e:
 				self.logger.error("Fail to get planned periods of '%s' : %s",
 					strategy.strategy_id, e)
 				continue
@@ -207,7 +207,7 @@ class OpenHEMSServer:
 		now = self.get_time()
 		try:
 			return self._past_timeline(now, hours_back) + self._plan_timeline(now)
-		except Exception as e: # pylint: disable=broad-exception-caught
+		except RECOVERABLE_ERRORS as e:
 			self.logger.error("Fail to build timeline : %s", e)
 			return []
 
@@ -315,7 +315,7 @@ class OpenHEMSServer:
 			loop_delay = self._loop_delay
 		nextloop = time.time() + loop_delay
 		while True:
-			# pylint: disable=broad-exception-caught, too-many-branches
+			# pylint: disable=too-many-branches
 			# self.network.notify("OpenHEMS is running")
 			try:
 				self.loop()
@@ -337,7 +337,7 @@ class OpenHEMSServer:
 				self.network.notify(
 					f"Constraint error : {e.message}"
 				)
-			except Exception as e:
+			except RECOVERABLE_ERRORS as e:
 				self.logger.error("Fail update network : %s", str(e))
 				if self.logger.isEnabledFor(logging.DEBUG):
 					self.logger.exception(e)

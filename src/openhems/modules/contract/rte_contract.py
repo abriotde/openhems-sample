@@ -9,7 +9,6 @@ from openhems.modules.network.feeder import Feeder
 from openhems.modules.util import HoursRanges, ConfigurationException
 from .generic_contract import GenericContract
 
-# pylint: disable=too-few-public-methods
 class RTEContract(GenericContract):
 	"""
 	Generic class for RTE contracts

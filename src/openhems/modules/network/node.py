@@ -8,7 +8,8 @@ from enum import Enum
 from typing import Final
 import threading
 from collections import OrderedDict # , deque
-from openhems.modules.util import CastUtililty, ConfigurationException
+from openhems.modules.util import CastUtililty, ConfigurationException, OpenHEMSException, \
+	RECOVERABLE_ERRORS
 from openhems.modules.persistence import EventDB, EventType
 from .feeder import Feeder
 
@@ -26,7 +27,7 @@ class ConstraintsType(Enum):
 	MAX_DURATION_ON = 5
 	MAX_DURATION_OFF = 6
 
-class ConstraintsException(Exception):
+class ConstraintsException(OpenHEMSException):
 	"""
 	Custom constraints exception to be catch by server (notify user).
 	"""
@@ -229,8 +230,7 @@ class OnNodeManager:
 				self._node.id, ret_value)
 			self._was_on = ret_value
 			self._was_on_cycle_id = self._node.network.get_cycle_id()
-			# pylint: disable=protected-access
-			self._node._record_switch(ret_value, "State changed outside of OpenHEMS", "external")
+			self._node.record_switch(ret_value, "State changed outside of OpenHEMS", "external")
 			if ret_value:
 				self._node.network.server.register_decrement_time(self._node, True)
 		return ret_value
@@ -289,10 +289,11 @@ class PowerControler:
 		if power is None:
 			self._values[value] = new_value
 		elif new_value!=value: # Choice the most coherent value
-			# pylint: disable=protected-access
-			link_prev, link_next, _ = self._values._OrderedDict__map[value]
-			prev_value = self._values[link_prev[2]]
-			next_value = self._values[link_next[2]]
+			keys = list(self._values)
+			index = keys.index(value)
+			# Neighbours (in the order of control values), unbounded at the edges.
+			prev_value = self._values[keys[index-1]] if index>0 else float("-inf")
+			next_value = self._values[keys[index+1]] if index<len(keys)-1 else float("inf")
 			# check that power values are ordered (like control value)
 			coherent = prev_value<value<next_value
 			coherent_new = prev_value<new_value<next_value
@@ -532,7 +533,19 @@ class Node:
 		ret_value = self._is_on.get_value()
 		return ret_value
 
-	def _record_switch(self, connect:bool, reason:str=None, source:str=None):
+	def get_is_on_name_id(self):
+		"""
+		Return the name id of the feeder which tells if the node is on (None if not switchable).
+		"""
+		return None if self._is_on is None else self._is_on.get_name_id()
+
+	def set_is_on_value(self, value):
+		"""
+		Set the value of the feeder which tells if the node is on, without any other action.
+		"""
+		self._is_on.set_value(value)
+
+	def record_switch(self, connect:bool, reason:str=None, source:str=None):
 		"""
 		Record in history that the device has been switched on/off (Never raise).
 		"""
@@ -546,7 +559,7 @@ class Node:
 				None, server.get_time(), EventType.SWITCH_ON if connect else EventType.SWITCH_OFF,
 				self.id, f"SWITCH({'on' if connect else 'off'})", source, reason))
 		# History is useful but never vital.
-		except Exception as e: # pylint: disable=broad-exception-caught
+		except RECOVERABLE_ERRORS as e:
 			logger.debug("Fail to record switch of '%s' : %s", self.id, e)
 
 	def switch_on(self, connect:bool, register:bool=None, reason:str=None) -> bool:
@@ -575,7 +588,7 @@ class Node:
 			if ok==connect:
 				self._is_on.switch_on(ok)
 				if turning_on or (not connect and was_on):
-					self._record_switch(connect, reason)
+					self.record_switch(connect, reason)
 			if ok and register is not None:
 				self.network.server.register_decrement_time(self, register)
 			return ok

@@ -4,7 +4,6 @@ Page for OpenHEMS configuration, with two modes:
 - Assistant: a step-by-step assistant to fill the configuration (simplified)
 """
 import time
-import sys
 import re
 import os
 import json
@@ -13,17 +12,15 @@ from enum import Enum
 import dataclasses
 import yaml
 import jsonschema
-import streamlit as st # pylint: disable=E0401
-from streamlit_monaco_yaml import monaco_editor # pylint: disable=E0401
+import streamlit as st
+from streamlit_monaco_yaml import monaco_editor
 from openhems.modules.util import (
     json_default, obj_differ
 )
 from openhems.modules.web.web_streamlit import get_logger
-
-# pylint: disable=wrong-import-position
-ROOT_PATH = Path(__file__).parents[4]
-sys.path.append(str(ROOT_PATH))
 from openhems.modules.web import OpenhemsHTTPServer
+
+ROOT_PATH = Path(__file__).parents[4]
 # from openhems.modules.util import (
 # 	ConfigurationManager, ConfigurationException, CastUtililty, CastException, ProjectConfiguration
 # )

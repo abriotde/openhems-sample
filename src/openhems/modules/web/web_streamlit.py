@@ -12,22 +12,20 @@ import time
 import subprocess
 import requests
 import yaml
-import streamlit as st #pylint: disable=import-error
+import streamlit as st
 
-from openhems.unix_socket_client import UnixSocketClient # pylint: disable=E0401
-from openhems.modules.util import get_log_file_path # pylint: disable=E0401
+from openhems.unix_socket_client import UnixSocketClient
+from openhems.modules.util import get_log_file_path
 
-
-# pylint: disable=wrong-import-position
-ROOT_PATH = Path(__file__).parents[3]
-sys.path.append(str(ROOT_PATH))
 from openhems.modules.util import (
- 	ConfigurationManager
+	ConfigurationManager
 )
 from openhems.modules.web.driver_vpn import (
 	VpnDriverIncronClient, VpnDriverWireguard
 )
 from openhems.modules.util import get_logger as OpenHEMSGetLogger
+
+ROOT_PATH = Path(__file__).parents[3]
 
 @st.cache_data
 def get_http_configuration():

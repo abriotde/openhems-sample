@@ -27,7 +27,7 @@ class Repository(ABC):
     def save_record(self, record):
         ...
 
-    def get_records(self, type, device, subtype=None):
+    def get_records(self, record_type, device, subtype=None):
         ...
 
     def save_sample(self, sample: SampleDB) -> None:

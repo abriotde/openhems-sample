@@ -1,6 +1,6 @@
 [project]
 name = "openhems"
-version = "0.4.1"
+version = "0.4.2"
 dynamic = [
 	# "version" # , "description"
 ]
@@ -63,6 +63,8 @@ dependencies = [
 	"aiohttp>=3.14.5",
 	"cvxpy>=1.9.4",
 	"jsonschema>=4.26.0",
+	# EMHASS is a git submodule (src/openhems/emhass), installed from its sources.
+	"emhass",
 ]
 license = { file = "LICENSE", "expression" = "GPL-3.0-or-later" }
 # license = "GPL-3.0-or-later"
@@ -70,8 +72,9 @@ license = { file = "LICENSE", "expression" = "GPL-3.0-or-later" }
 
 # package_data = { 'openhems'=['lib/emhass/*', 'data/*.yaml'] }
 
-[console_scripts]
-# openhems = "openhems:main"
+[project.scripts]
+openhems = "openhems.main:main"
+openhems-vpn-server = "openhems.server_vpn:main"
 
 [project.urls]
 Homepage = "https://openhomesystem.com"
@@ -82,6 +85,9 @@ Repository = "https://github.com/abriotde/openhems-sample.git"
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
+
+[tool.uv.sources]
+emhass = { path = "src/openhems/emhass", editable = true }
 
 [tool.pytest.ini_options]
 minversion = "6.0"

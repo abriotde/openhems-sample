@@ -8,7 +8,6 @@ import logging
 from logging import handlers
 import sys
 
-# pylint: disable=bad-indentation
 
 def filer(param=None):
 	"""
@@ -19,11 +18,11 @@ def filer(param=None):
 	return 'openhems.'+now.strftime("%Y-%m-%d")+'.log'
 
 def get_log_file_path(logger: logging.Logger) -> str | None:
-    """Return the file path of the first FileHandler attached to the logger, or None."""
-    for handler in logger.handlers:
-        if isinstance(handler, logging.FileHandler):
-            return handler.baseFilename
-    return None
+	"""Return the file path of the first FileHandler attached to the logger, or None."""
+	for handler in logger.handlers:
+		if isinstance(handler, logging.FileHandler):
+			return handler.baseFilename
+	return None
 
 def get_logger(loglevel, logformat, logfile, in_docker=False) -> logging.Logger:
 	"""

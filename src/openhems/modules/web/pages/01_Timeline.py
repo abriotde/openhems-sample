@@ -6,8 +6,8 @@ Page to see a timeline of passed/futur actions:
 
 from datetime import datetime
 import pandas as pd
-import plotly.express as px # pylint: disable=import-error
-import streamlit as st # pylint: disable=import-error
+import plotly.express as px
+import streamlit as st
 from openhems.modules.web.web_streamlit import OpenhemsHTTPServer
 
 LABELS = {"past": "Passé", "plan": "Planifié"}

@@ -18,7 +18,6 @@ from .driver.emhass_adapter import (
 	EmhassAdapter
 )
 
-# pylint: disable=broad-exception-raised
 class EmhassStrategy(EnergyStrategy):
 	"""
 	This strategy use HEMASS to choose what to do.
