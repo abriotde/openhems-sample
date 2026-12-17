@@ -2,7 +2,10 @@
 Read, validate and write the OpenHEMS configuration file.
 Shared by the YAML editor and the assistant.
 """
+import contextlib
+import os
 import shutil
+import uuid
 from pathlib import Path
 import jsonschema
 import yaml
@@ -44,6 +47,26 @@ def dump_config(config:dict) -> str:
     return yaml.safe_dump(config, sort_keys=False, allow_unicode=True)
 
 
+def write_atomic(path, text:str):
+    """
+    Replace the content of a file, so it always contains either the previous text or the new one,
+    even on crash: write a temporary file in the same directory, then rename it.
+    """
+    target = Path(path).resolve() # If it is a symlink, replace its target, not the link
+    tmp = target.with_name(f".{target.name}.{uuid.uuid4().hex}.new")
+    try:
+        with open(tmp, "x", encoding="utf-8") as f:
+            if target.exists():
+                shutil.copymode(target, tmp)
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, target)
+    finally:
+        with contextlib.suppress(FileNotFoundError): # Already renamed on success
+            os.remove(tmp)
+
+
 def save_config(config:dict|str, path, schema=None, backup:bool=False):
     """
     Save the configuration to a YAML file after validation.
@@ -53,6 +76,5 @@ def save_config(config:dict|str, path, schema=None, backup:bool=False):
     text = config if isinstance(config, str) else dump_config(config)
     if backup and Path(path).is_file():
         shutil.copy2(path, str(path)+".bak")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
+    write_atomic(path, text)
     return True
