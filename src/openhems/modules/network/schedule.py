@@ -181,19 +181,28 @@ class OpenHEMSSchedule(abc.ABC):
 		"""
 		return getattr(self.node, "idle_power", 5)
 
+	def _default_idle_delay(self) -> int:
+		"""
+		Seconds without power which end a cycle, configured for the device (idleDelay).
+		"""
+		return getattr(self.node, "idle_delay", 600)
+
 	def program(self, mode, *, timeout:datetime=None, duration:int=0, energy:float=0,
-			idle_delay:int=0, idle_power:int=None) -> "OpenHEMSSchedule":
+			idle_delay:int=None, idle_power:int=None) -> "OpenHEMSSchedule":
 		"""
 		Program the device.
 		:param mode: a ScheduleMode (or its value)
 		:param timeout: deadline. For 'cheapest', the end of the programming.
 		:param duration: seconds to run ('duration'), or estimated duration of a 'cycle'
 		:param energy: kWh to consume ('energy')
-		:param idle_delay: seconds without power which end a 'cycle'
+		:param idle_delay: seconds without power which end a 'cycle'.
+		  None : the value configured for the device.
 		:param idle_power: W, at or under it, there is "no power" ('cycle').
 		  None : the value configured for the device.
 		:return: the new schedule of the device
 		"""
+		if idle_delay is None:
+			idle_delay = self._default_idle_delay()
 		if idle_power is None:
 			idle_power = self._default_idle_power()
 		try:

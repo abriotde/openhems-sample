@@ -196,6 +196,12 @@
                 "default": 5,
                 "description": "Switch only: power (W) the device consumes when it does nothing (standby). Used to detect the end of a programmed cycle."
               },
+              "idleDelay": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 10,
+                "description": "Switch only: minutes the device must stay at or under idlePower for a programmed cycle to be finished."
+              },
               "surplusPower": {
                 "type": "integer",
                 "minimum": 1,

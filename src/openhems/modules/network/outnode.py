@@ -103,6 +103,8 @@ class Switch(OutNode):
 		self.surplus_power = None
 		# W the device consumes when it does nothing (standby). Used to detect the end of a cycle.
 		self.idle_power = 5
+		# Seconds at or under idle_power which end a cycle.
+		self.idle_delay = 600
 
 	def get_feeder(self, source_type):
 		"""

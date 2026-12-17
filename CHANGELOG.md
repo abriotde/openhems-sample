@@ -5,6 +5,7 @@
 * Core : Planner strategy : live reaction to solar surplus (`surplus: true`). A scheduled device can run outside of its plan when there is enough surplus: `surplusPower` if set, else its max power, or enough to cost no more than in the cheapest hours.
 * Web : New configuration assistant. Grid and contract (Base, off-peak, Tempo, Sobry, Frank), solar panels and surplus, battery, devices with constraints. It is pre-filled with the current configuration and shows the changes before saving.
 * Core + Web : New ways to program a device, to choose on the dashboard : a number of kWh, a cycle (finished after a configured time without power, not interrupted before), or whenever electricity is the cheapest or there is solar surplus.
+* Web : The dashboard says when the configuration has been modified and a restart is needed.
 
 ### FIX
 * Core : A configuration with a battery crashed at the first loop.

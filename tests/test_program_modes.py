@@ -151,10 +151,10 @@ class TestCycle(ProgramTest):
         self.assertEqual(self.at(2), "off")
 
     def test_invalid(self):
-        """A cycle needs a delay."""
+        """The delay of a cycle must be positive."""
         schedule = self.start(NOON)
         with self.assertRaises(ScheduleException):
-            schedule.program("cycle", duration=3600)
+            schedule.program("cycle", duration=3600, idle_delay=0)
 
 
 class TestCycleDefaultThreshold(ProgramTest):
@@ -204,6 +204,21 @@ class TestCycleConfiguredThreshold(ProgramTest):
     def test_given_to_the_dashboard(self):
         """The dashboard prefills its field with it."""
         self.assertEqual(self.start(NOON).__json__()["idle_power"], 1)
+
+
+class TestCycleConfiguredDelay(ProgramTest):
+    """idleDelay (minutes) of the device replaces the default."""
+    NODE_CONF = {"idleDelay": 30}
+
+    def test_delay(self):
+        """15 minutes of standby don't end the cycle, 35 do."""
+        schedule = self.start(NIGHT).program("cycle", duration=3600)
+        self.at(1)
+        self.at(2, watts=0)
+        self.at(17)
+        self.assertTrue(schedule.current().is_scheduled())
+        self.at(37)
+        self.assertFalse(schedule.current().is_scheduled())
 
 
 class TestCheapestOffpeak(ProgramTest):

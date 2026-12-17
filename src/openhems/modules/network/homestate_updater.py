@@ -420,6 +420,11 @@ class HomeStateUpdater:
 				node.idle_power = CastUtililty.to_type_int(idle_power)
 				if node.idle_power<0:
 					raise ConfigurationException("idlePower can't be negative.")
+			idle_delay = node_conf.get("idleDelay")
+			if idle_delay not in (None, ''):
+				node.idle_delay = CastUtililty.to_type_int(idle_delay)*60
+				if node.idle_delay<=0:
+					raise ConfigurationException("idleDelay must be positive.")
 			node = self._get_feedback_switch(node, node_conf)
 			condition = node_conf.get('condition', None)
 			if condition is not None:

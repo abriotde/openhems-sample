@@ -12,7 +12,8 @@ from openhems.modules.util.cast_utility import CastUtililty
 
 # from openhems.modules.network import OpenHEMSSchedule
 from openhems.modules.network.homestate_updater import HomeStateUpdater
-from openhems.modules.web.web_streamlit import OpenhemsHTTPServer
+from openhems.modules.web.web_streamlit import OpenhemsHTTPServer, get_http_configuration
+from openhems.modules.web.config_state import is_restart_needed
 from openhems.modules.util import (
  	ConfigurationManager
 )
@@ -174,6 +175,10 @@ def manage_schedules_page2(mode=0):
     """
     if mode==0:
         st.title("Gestion des programmations")
+    if is_restart_needed(get_http_configuration()):
+        st.warning("La configuration a été modifiée. Redémarrez OpenHEMS "
+            "pour que les modifications soient prises en compte.",
+            icon=":material/restart_alt:")
     # Get schedules from the UnixSocketServer (core server)
     schedules = OpenhemsHTTPServer.get_socket_client().get_schedule()
     # print("DEBUG schedule:", schedules, file=sys.stderr)

@@ -55,8 +55,6 @@ TRANSLATIONS = {
     "optional": "(optionnel)",
     "energy": "Énergie à consommer",
     "estimated": "Durée estimée",
-    "stop_after": "Terminé après",
-    "under": "à",
     "hint_cycle": "L'appareil n'est pas coupé avant la fin de son cycle. Le cycle est terminé "
         "quand sa consommation reste inférieure ou égale au seuil pendant ce délai.",
     "hint_cheapest": "L'appareil fonctionne à chaque fois que l'électricité est au prix le plus "
@@ -68,7 +66,6 @@ TRANSLATIONS = {
     "update": "Modifier",
     "error_duration": "Indiquez une durée.",
     "error_energy": "Indiquez un nombre de kWh.",
-    "error_idle": "Indiquez le délai et le seuil de fin de cycle.",
 }
 
 def get_device_programm_component(node, on_program_change=None):

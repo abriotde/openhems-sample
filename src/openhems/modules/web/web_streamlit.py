@@ -24,6 +24,7 @@ from openhems.modules.web.driver_vpn import (
 	VpnDriverIncronClient, VpnDriverWireguard
 )
 from openhems.modules.util import get_logger as OpenHEMSGetLogger
+from openhems.modules.web.config_state import config_fingerprint
 
 ROOT_PATH = Path(__file__).parents[3]
 
@@ -140,7 +141,9 @@ class OpenhemsHTTPServer():
                 "socket_path": self.configurator.get("server.socketpath"),
                 "lang": self.lang,
                 "log_path": log_path,
-                "paths": paths
+                "paths": paths,
+                # To warn when the configuration is edited and a restart is needed
+                "config_fingerprint": config_fingerprint(paths)
             }
             yaml.dump(datas, session_file)
             self.logger.info(

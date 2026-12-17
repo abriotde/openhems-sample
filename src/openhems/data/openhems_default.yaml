@@ -157,6 +157,7 @@ default:
       strategy: ''
       priority: 50
       idlePower: 5 # W the device consumes when it does nothing (standby)
+      idleDelay: 10 # Minutes at or under idlePower which end a programmed cycle
       sensor: ''
       target: ''
       constraint:

@@ -28,9 +28,6 @@ export default function({ parentElement, setTriggerValue, data}) {
 
     const duration = (is("duration") || is("cycle")) ? node.duration : 7200;
     const energy = is("energy") ? node.energy : 5;
-    const idleDelay = is("cycle") ? Math.round(node.idle_delay/60) : 10;
-    // The threshold of the running cycle, else the one configured for the device.
-    const idlePower = node.idle_power;
     const timeout = (isProgrammed && node.timeout != "0") ? node.timeout : "";
     const options = modes.map((mode) =>
         `<option value="${mode}" ${mode == currentMode ? "selected" : ""}>${t["mode_"+mode]}</option>`
@@ -42,18 +39,18 @@ export default function({ parentElement, setTriggerValue, data}) {
             <div class="status">${status}</div>
         </div>
         <div class="col-75"><div class="conf" ${isProgrammed ? "" : "hidden"}>
-            <label class="field">${t.mode} <select class="mode">${options}</select></label>
+            <div class="field"><label class="field">${t.mode} <select class="mode">${options}</select></label>
+                ${["cycle", "cheapest"].map((mode) => `<span class="help" data-modes="${mode}">
+                    <button type="button" aria-describedby="help-${mode}">?</button>
+                    <span class="tooltip" role="tooltip" id="help-${mode}">${t["hint_"+mode]}</span>
+                </span>`).join("")}
+            </div>
             <label class="field" data-modes="duration">${img.hourglass} ${t.for}
                 <input type="time" class="duration" value="${toTime(duration)}"></label>
             <label class="field" data-modes="energy">${t.energy}
                 <input type="number" class="energy" min="0.1" step="any" value="${energy}"> kWh</label>
             <label class="field" data-modes="cycle">${img.hourglass} ${t.estimated}
                 <input type="time" class="estimated" value="${toTime(duration)}"></label>
-            <label class="field" data-modes="cycle">${t.stop_after}
-                <input type="number" class="idle-delay" min="1" step="1" value="${idleDelay}"> min
-                ${t.under} <input type="number" class="idle-power" min="0" step="1" value="${idlePower}"> W</label>
-            <p class="hint" data-modes="cycle">${t.hint_cycle}</p>
-            <p class="hint" data-modes="cheapest">${t.hint_cheapest}</p>
             <label class="field">${img.alarm}
                 <span data-modes="duration energy cycle">${t.before}</span>
                 <span data-modes="cheapest">${t.until}</span>
@@ -96,10 +93,7 @@ export default function({ parentElement, setTriggerValue, data}) {
             if (!(program.energy > 0)) error = t.error_energy;
         } else if (mode == "cycle") {
             program.duration = toSeconds($(".estimated").value);
-            program.idle_delay = parseInt($(".idle-delay").value)*60;
-            program.idle_power = parseInt($(".idle-power").value);
             if (!program.duration) error = t.error_duration;
-            else if (!(program.idle_delay > 0) || !(program.idle_power >= 0)) error = t.error_idle;
         }
         $(".error").textContent = error;
         if (!error) setTriggerValue("program", program);

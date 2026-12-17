@@ -10,9 +10,9 @@ network:
       - 22h05 - 6h
     currentPower: sensor.lixee_zlinky_tic_puissance_apparente
     id: linky
+    marginPower: 2500
     maxPower: 9000
     minPower: 0
-    powerMargin: 2500
   - class: switch
     constraints:
       minPower: 1
@@ -21,6 +21,15 @@ network:
     id: voiture
     isOn: switch.voiture
     maxPower: 2300
+    strategy: offpeak
+  - class: switch
+    constraints:
+      minDurationOn: 7200
+    currentPower: sensor.lave_linge_courant
+    id: lave-linge
+    isOn: switch.lave_linge
+    maxPower: 2200
+    priority: 50
     strategy: offpeak
 server:
   loglevel: debug
