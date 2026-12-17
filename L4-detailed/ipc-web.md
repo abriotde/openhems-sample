@@ -12,9 +12,9 @@ refines: [WEB-F-001, WEB-F-002, WEB-F-004, WEB-F-007, ARC-C-011, ARC-C-012]
 
 ## Unix-socket protocol — OBSERVED
 
-Stream Unix socket at `server.socketpath` (default `/tmp/openhems.sock`; an existing file is deleted at start; backlog 1). One request per connection, handled sequentially. Request: one JSON object, ≤ 4096 bytes read once, with `action`.
+Stream Unix socket at `server.socketpath` (default `/tmp/openhems.sock`; an existing file is deleted at start; backlog 16). One request per connection. Connections are read in parallel, requests are handled sequentially. Request: one JSON object with `action`, terminated by `\n`, ≤ 1 MiB, to be received within 5 s (else the connection is closed). The client times out after 15 s.
 
-| `action` | Extra fields | Response (single send; client reads ≤ 8192 bytes once) |
+| `action` | Extra fields | Response (client reads until the server closes the connection) |
 |---|---|---|
 | `get_schedule` | – | JSON object `{ <nodeId>: {"name","duration","timeout","timeout_dt"} }` (see `network.md` schedule export) |
 | `update_schedule` | `id` (node id, required), `duration` (int s), `timeout` (`null` or `"YYYY-MM-DD HH:MM"`/`"…THH:MM…"`, only the first 16 characters used) | `{"status":"ok"}` after `set_schedule(duration, timeout)` |

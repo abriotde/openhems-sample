@@ -7,6 +7,7 @@ import json
 import shutil
 import socket
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from openhems.unix_socket_server import UnixSocketServer
@@ -33,7 +34,7 @@ class TestIpc(unittest.TestCase):
         client = socket.socket(socket.AF_UNIX)
         client.settimeout(timeout)
         client.connect(self.path)
-        client.send(json.dumps(payload).encode("utf-8"))
+        client.send(json.dumps(payload).encode("utf-8") + b"\n")
         try:
             return client.recv(8192)
         except socket.timeout:
@@ -71,6 +72,34 @@ class TestIpc(unittest.TestCase):
         self.request({"action": "update_schedule", "id": "zzz"})
         answer = self.request({"action": "get_schedule"})
         self.assertIsNotNone(answer)
+
+    def test_long_request_in_many_parts(self):
+        """A request bigger than one recv(), received in many parts, is read entirely."""
+        payload = json.dumps({"action": "update_schedule", "id": "a", "duration": 600,
+                              "padding": "x"*20000}).encode("utf-8") + b"\n"
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(2)
+            client.connect(self.path)
+            client.sendall(payload[:100])
+            time.sleep(0.2)
+            client.sendall(payload[100:])
+            self.assertEqual(json.loads(client.recv(8192)), {"status": "ok"})
+
+    def test_silent_client_does_not_block_others(self):
+        """A client which connects and says nothing must not block the server."""
+        with socket.socket(socket.AF_UNIX) as silent:
+            silent.connect(self.path)
+            time.sleep(0.2)
+            self.assertIsNotNone(self.request({"action": "get_schedule"}, timeout=1))
+
+    def test_incomplete_request_is_dropped(self):
+        """A client which never ends its request is disconnected after the timeout."""
+        self.server.REQUEST_TIMEOUT = 0.3
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(2)
+            client.connect(self.path)
+            client.sendall(b'{"action":')
+            self.assertEqual(client.recv(8192), b"")
 
 
 if __name__ == '__main__':

@@ -15,6 +15,8 @@ class UnixSocketClient:
 	"""
 	Client to send request to the UnixSocketServer.
 	"""
+	TIMEOUT = 15 # Seconds. Some requests ask Home-Assistant, which can be slow.
+
 	def __init__(self, socket_path=SOCKET_PATH):
 		# get_logger().info("UnixSocketClient initialized with socket path: " + socket_path)
 		self.socket_path = socket_path
@@ -29,14 +31,18 @@ class UnixSocketClient:
 		request["action"] = action.value
 		try:
 			with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+				sock.settimeout(self.TIMEOUT)
 				sock.connect(self.socket_path)
-				sock.sendall(json.dumps(request).encode('utf-8'))
+				sock.sendall(json.dumps(request).encode('utf-8') + b"\n")
 				# The reply can come in many parts: read until the server closes.
 				response = b"".join(iter(lambda: sock.recv(8192), b""))
 			return json.loads(response.decode('utf-8'))
 		except (json.JSONDecodeError, ConnectionResetError,
 				BrokenPipeError, AttributeError) as e:
 			st.error(f"Erreur de communication avec le core : {e}")
+			return None
+		except TimeoutError as e:
+			st.error(f"Le core ne répond pas : {e}")
 			return None
 		except FileNotFoundError as e:
 			st.error(f"UnixSocketClient.connect : Missing socket '{self.socket_path}'  : {e}")

@@ -8,10 +8,7 @@
 - IA to command OpenHEMS devices ("Start the washing machine") & as "Personnal Assistant"
 - A dashboard to see the house state. (https://github.com/flixlix/flixlix-cards)
 
-
 # Development
-- dev/db : A dashboard to see history/previsions : IHM + DB + integrations.
-- dev/node : When get curentPower, check maxPower and update it if needed.
 - dev/publicpowergrid : Add variable maximum power consumption for time-slots.
 - dev/updater : Add HomeStateUpdater from OpenHAB, Jeedom, Domoticz.
 - dev/strategy : Add solar panel without internet, use Python skyfield module or pvlib module
@@ -23,9 +20,8 @@
 - dev/admin : configure HTML root for proxy.
 - dev/schedule/automatic : For devices with a sensor witch give a value to maintain in a range goal (VMC, water heater, freezer, heater) => need to introduce an emergency notion && an average frequency
 - dev/rust : re-implement it as Rust or Go? Warning for IA...
-- dev/maintenance : Package Python app as runable without venv : Nuitka or UV, cf branch "packaging"
-- dev/admin : Run openhems as user 'openhems' instead root
 - Implement ISO-50001 : Certification for EMS.
+- One definition per config key	Adding idleDelay meant editing the schema, defaults, tooltips and loader by hand. A typed model could generate most of that	Large
 
 # To Check
 - Works with hybrid and standard inverters
@@ -101,4 +97,9 @@ Good "first issue" and "help wanted" labels.
 
 * Next I'd suggest adding a live solar-surplus reaction on top of the plan, or a page to show the plan.
 * Use of pulp (LP modeler)
+
+
+# Idea
+* Atomic config save (temp file + os.replace)	save_config truncates the file and then writes. A crash in between leaves a broken config	Small
+* Harden the Unix socket (message framing + timeout)	The server does one recv(4096) with no timeout, on a single thread. A long request is cut off, and a silent client blocks the dashboard	Small
 
