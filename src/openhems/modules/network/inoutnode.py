@@ -177,7 +177,7 @@ class Battery(InOutNode):
 		if max_power_out is None:
 			max_power_out = ConstFeeder(-1*max_power_in.get_value())
 		super().__init__(nameid, current_power, max_power=max_power_in,
-			min_power=max_power_out, margin_power=0)
+			min_power=max_power_out, margin_power=ConstFeeder(0))
 		self.is_controlable = True
 		self.is_modulable = True
 		self.capacity = capacity

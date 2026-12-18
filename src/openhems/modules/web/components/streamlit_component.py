@@ -43,26 +43,47 @@ device_programm_component = st.components.v2.component(
     css=load_file(PATH / "css/openhems.css"),
 )
 
-def get_device_programm_component(node, on_node_change=None):
+TRANSLATIONS = {
+    "mode": "Mode",
+    "mode_duration": "Pendant une durée",
+    "mode_energy": "Un nombre de kWh",
+    "mode_cycle": "Un cycle",
+    "mode_cheapest": "Aux heures les moins chères ou en surplus",
+    "for": "Pendant",
+    "before": "Fin avant",
+    "until": "Jusqu'à",
+    "optional": "(optionnel)",
+    "energy": "Énergie à consommer",
+    "estimated": "Durée estimée",
+    "hint_cycle": "L'appareil n'est pas coupé avant la fin de son cycle. Le cycle est terminé "
+        "quand sa consommation reste inférieure ou égale au seuil pendant ce délai.",
+    "hint_cheapest": "L'appareil fonctionne à chaque fois que l'électricité est au prix le plus "
+        "bas ou qu'il y a du surplus solaire, jusqu'à ce que vous l'arrêtiez.",
+    "remaining": "Reste",
+    "cycle_running": "Cycle programmé",
+    "cheapest_running": "Heures les moins chères",
+    "apply": "Programmer",
+    "update": "Modifier",
+    "error_duration": "Indiquez une durée.",
+    "error_energy": "Indiquez un nombre de kWh.",
+}
+
+def get_device_programm_component(node, on_program_change=None):
     """
     Get the device programm component data.
+    When the user programs the device, the result has a "program" attribute, once.
     """
-    if on_node_change is None:
-        def on_node_change():
+    if on_program_change is None:
+        def on_program_change():
             pass
     component = device_programm_component(
         # Stable identity, even when data (remaining duration) changes.
         key=f"device_programm_{node.get('id', node.get('name', 'id'))}",
-        on_node_change=on_node_change,
+        on_program_change=on_program_change,
         data={
             "node": node,
             "id": node.get("id", node.get("name", "id")),
-            "translate": {
-                "tooltip_duration": "Durée",
-                "tooltip_timeout": "Timeout",
-                "for": "Pendant",
-                "before": "Fin avant"
-            },
+            "translate": TRANSLATIONS,
             "img": {
                 "hourglass": load_image(PATH / "img/hourglass.svg"),
                 "alarm": load_image(PATH / "img/alarm.svg")

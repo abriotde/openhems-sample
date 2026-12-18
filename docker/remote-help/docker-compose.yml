@@ -1,0 +1,47 @@
+# OpenHEMS with remote help (Support page > "Aide à distance").
+# See docs/source/remote_help.rst
+#
+#   docker compose -f docker/remote-help/docker-compose.yml up -d --build
+services:
+  openhems:
+    build:
+      context: ../..
+      args:
+        TARGETARCH: ${TARGETARCH:-amd64}
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      OPENHEMS_VPN: "1"
+      NB_DAEMON_ADDR: unix:///var/run/netbird-sock/netbird.sock
+      # For a self-hosted NetBird, uncomment:
+      # NB_MANAGEMENT_URL: https://netbird.example.com:443
+    volumes:
+      - ../../config:/app/config
+      - openhems-log:/log
+      - netbird-sock:/var/run/netbird-sock
+
+  netbird:
+    image: netbirdio/netbird:0.85.2
+    restart: unless-stopped
+    depends_on:
+      - openhems
+    # Same network as OpenHEMS: who connects through NetBird reaches OpenHEMS,
+    # not the host.
+    network_mode: "service:openhems"
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun
+    # Only the daemon: it stays disconnected until OpenHEMS asks to connect.
+    entrypoint: ["netbird", "service", "run", "--log-file", "console"]
+    environment:
+      NB_DAEMON_ADDR: unix:///var/run/netbird-sock/netbird.sock
+    volumes:
+      - netbird-sock:/var/run/netbird-sock
+      - netbird-state:/var/lib/netbird
+
+volumes:
+  openhems-log:
+  netbird-sock:
+  netbird-state:

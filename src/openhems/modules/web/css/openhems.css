@@ -223,3 +223,84 @@ div.alert {
 .device {
 	border: solid black;
 }
+/* Device programming */
+.device [hidden] {
+	display: none !important;
+}
+.device .field {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	padding: 6px 0;
+}
+.device .field input, .device .field select {
+	padding: 6px;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+}
+.device .field select {
+	width: auto;
+}
+.device .field input[type=number] {
+	width: 6em;
+}
+.device .field svg, .device .field img {
+	width: 1.5em;
+	height: 1.5em;
+}
+.device .hint {
+	font-size: 0.85em;
+	opacity: 0.75;
+	margin: 0;
+}
+.device .help {
+	position: relative;
+	display: inline-flex;
+}
+.device .help button {
+	width: 1.5em;
+	height: 1.5em;
+	padding: 0;
+	border: 1px solid #888;
+	border-radius: 50%;
+	background: transparent;
+	color: inherit;
+	cursor: help;
+}
+.device .help .tooltip {
+	visibility: hidden;
+	position: absolute;
+	top: calc(100% + 4px);
+	right: 0;
+	z-index: 10;
+	width: max-content;
+	max-width: min(18em, 70vw);
+	padding: 6px 8px;
+	border-radius: 6px;
+	background-color: #333;
+	color: #fff;
+	font-size: 0.85em;
+}
+.device .help:hover .tooltip, .device .help:focus-within .tooltip {
+	visibility: visible;
+}
+.device .status {
+	font-size: 0.85em;
+}
+.device .actions {
+	display: flex;
+	align-items: center;
+	gap: 1em;
+	padding: 6px 0;
+}
+.device .actions button {
+	padding: 8px 16px;
+	border: none;
+	border-radius: 4px;
+	background-color: #04704a;
+	color: white;
+	cursor: pointer;
+}
+.device .error {
+	color: #b00020;
+}

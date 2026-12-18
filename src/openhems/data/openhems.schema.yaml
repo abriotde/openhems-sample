@@ -136,10 +136,20 @@
               "id": {
                 "type": "string",
                 "description": "Uniq Id of the strategy"
+              },
+              "surplus": {
+                "type": "boolean",
+                "default": false,
+                "description": "planner only: run scheduled devices outside of the plan when there is enough solar surplus"
+              },
+              "surplusDelay": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 120,
+                "description": "planner only: seconds a surplus must last to start a device, or miss to stop it"
               }
             },
-            "required": ["class", "id"],
-            "additionalProperties": false
+            "required": ["class", "id"]
           }
         }
       },
@@ -161,7 +171,7 @@
               },
               "class": {
                 "type": "string",
-                "enum": ["PublicPowerGrid", "switch", "battery", "pv", "heater", "ev"],
+                "enum": ["PublicPowerGrid", "publicpowergrid", "switch", "solarpanel", "battery"],
                 "description": "Type de nœud"
               },
               "strategy": {
@@ -173,15 +183,32 @@
                 "description": "Entité Home Assistant pour la puissance instantanée"
               },
               "maxPower": {
-                "type": "number",
-                "description": " Maximal power in Watt"
+                "type": ["number", "string"],
+                "description": " Maximal power in Watt, or a sensor id"
               },
               "minPower": {
-                "type": "number",
-                "description": "Minimal power in Watt"
+                "type": ["number", "string"],
+                "description": "Minimal power in Watt, or a sensor id"
               },
-              "powerMargin": {
-                "type": "number",
+              "idlePower": {
+                "type": "integer",
+                "minimum": 0,
+                "default": 5,
+                "description": "Switch only: power (W) the device consumes when it does nothing (standby). Used to detect the end of a programmed cycle."
+              },
+              "idleDelay": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 10,
+                "description": "Switch only: minutes the device must stay at or under idlePower for a programmed cycle to be finished."
+              },
+              "surplusPower": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Solar surplus (W) needed to run the switch outside of its plan. If not set, it is computed from maxPower and prices."
+              },
+              "marginPower": {
+                "type": ["number", "string"],
                 "description": "Marge de puissance (W) – pour le réseau public"
               },
               "isOn": {
@@ -198,7 +225,12 @@
                   "minPowerDelay": {
                     "type": "integer",
                     "description": "minPower delay above witch OpenHEMS should react (seconds). "
-                  }
+                  },
+                  "maxPower": { "type": "number" },
+                  "minDurationOn": { "type": "integer", "description": "Seconds" },
+                  "minDurationOff": { "type": "integer", "description": "Seconds" },
+                  "maxDurationOn": { "type": "integer", "description": "Seconds" },
+                  "maxDurationOff": { "type": "integer", "description": "Seconds" }
                 },
                 "additionalProperties": false
               },
@@ -208,8 +240,7 @@
                 "properties": {
                   "class": {
                     "type": "string",
-                    "enum": ["RTETempo", "Base", "HeuresCreuses"],
-                    "description": "contract type"
+                    "description": "contract type: generic, rtetempo, rteheurescreuses, sobry, frank"
                   },
                   "color": {
                     "type": "string",
@@ -229,26 +260,17 @@
                     "description": "Hour range of offpeaks"
                   }
                 },
-                "required": ["class"],
-                "additionalProperties": false
+                "required": ["class"]
               }
             },
-            "required": ["id", "class", "currentPower", "maxPower"],
+            "required": ["id", "class", "currentPower"],
             "allOf": [
               {
                 "if": {
-                  "properties": { "class": { "const": "PublicPowerGrid" } }
+                  "properties": { "class": { "enum": ["PublicPowerGrid", "publicpowergrid"] } }
                 },
                 "then": {
-                  "required": ["powerMargin", "contract"]
-                }
-              },
-              {
-                "if": {
-                  "properties": { "class": { "const": "switch" } }
-                },
-                "then": {
-                  "required": ["isOn"]
+                  "required": ["contract"]
                 }
               }
             ]

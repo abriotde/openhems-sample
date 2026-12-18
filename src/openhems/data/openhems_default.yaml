@@ -58,6 +58,8 @@ default:
       horizonHours: 26 # How far to plan (devices without deadline)
       startPenalty: 0.001 # Cost of a start : avoids cutting the plan in many short runs (0: no limit)
       historyDays: 7 # Days of history used for forecasts (solar, other consumptions)
+      surplus: False # Run scheduled devices outside of the plan when there is enough solar surplus
+      surplusDelay: 120 # Seconds a surplus must last to start a device, or miss to stop it
     switchoff:
       reverse: False
       offhours: []
@@ -154,6 +156,8 @@ default:
       isOn: ''
       strategy: ''
       priority: 50
+      idlePower: 5 # W the device consumes when it does nothing (standby)
+      idleDelay: 10 # Minutes at or under idlePower which end a programmed cycle
       sensor: ''
       target: ''
       constraint:

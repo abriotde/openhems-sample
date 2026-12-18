@@ -119,6 +119,8 @@ default:
       isOn: "The HA identifier to know if device is on or off and to switch it. (if None, the node is only for security on black-out)."
       strategy: "The strategy id used for this device (useless if no 'isOn' attribute)."
       priority: "A number between 0 and 100 to determine if this device is important. Higher it is, more it is important (useless if no 'isOn' attribute)."
+      idlePower: "Power in W the device consumes when it does nothing (standby). A programmed cycle is finished when the device stays at or under it. Raise it for a device with a standby consumption, lower it for a device which works with very little power (small battery charger)."
+      idleDelay: "Minutes the device must stay at or under idlePower for a programmed cycle to be finished. Raise it for a device which pauses during its cycle."
       sensor: "If one, the HA identifier of a sensor for feedback : auto-switch on/off."
       target: "Sensor target if one. Can configure variable value during the day. Configured like offhours."
       constraint:

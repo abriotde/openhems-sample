@@ -11,7 +11,7 @@ from time import sleep
 from threading import Thread
 import unittest
 
-from openhems.modules.network.schedule import OpenHEMSSchedule
+from openhems.modules.network.schedule import DurationSchedule
 from openhems.modules.util import ConfigurationManager
 from openhems.unix_socket_server import UnixSocketServer
 from openhems.modules.network.driver.fake_network import FakeNetwork
@@ -68,7 +68,7 @@ class TestStreamlit(unittest.TestCase):
             network = FakeNetwork(ConfigurationManager())
         self.network = network
         dummy_context = OpenHEMSContext(
-            schedule={"node_id": OpenHEMSSchedule(3600, "Test Schedule")},
+            schedule={"node_id": DurationSchedule(3600, "Test Schedule")},
             logger=logger,
             configurator=None,
             translations={"web": {"defaultTooltip": "Default: tooltip"}},

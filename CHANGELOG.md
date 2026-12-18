@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.4 - 2026-12-18
+### Improvement
+* Core : Planner strategy : live reaction to solar surplus (`surplus: true`). A scheduled device can run outside of its plan when there is enough surplus: `surplusPower` if set, else its max power, or enough to cost no more than in the cheapest hours.
+* Web : New configuration assistant. Grid and contract (Base, off-peak, Tempo, Sobry, Frank), solar panels and surplus, battery, devices with constraints. It is pre-filled with the current configuration and shows the changes before saving.
+* Core + Web : New ways to program a device, to choose on the dashboard : a number of kWh, a cycle (finished after a configured time without power, not interrupted before), or whenever electricity is the cheapest or there is solar surplus.
+* Web : The dashboard says when the configuration has been modified and a restart is needed.
+* Web : Download a diagnostic (configuration, programs, history, logs, without secrets) from the new Support page (ex VPN), to get help on a problem.
+* Web : Remote help on the Support page with NetBird, enabled by the user for 2 hours. Only available with environment variable `OPENHEMS_VPN=1`.
+* Web : Tokens and passwords of the configuration are hidden in the web interface. Changing the server URL asks to type the token again.
+
+### FIX
+* Core : An invalid configuration key logged the whole configuration, including the token.
+* Core : A configuration with a battery crashed at the first loop.
+* Web : Home-Assistant entities were not listed in the configuration assistant.
+* Web : The configuration schema refused valid configurations (solarpanel, marginPower, constraints...).
+
 ## 0.4.2 - 2026-12-16
 ### FIX
 * FIX notifications pb

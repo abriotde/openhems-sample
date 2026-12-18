@@ -121,6 +121,13 @@ Strategies
 
 Strategies define when and how OpenHEMS will start and stop devices.
 
+On the dashboard, a device can be programmed in different ways:
+
+* *A duration* : run during this time.
+* *A number of kWh* : run until the device has consumed this energy, measured with its `currentPower`. The time needed is estimated with its `maxPower`.
+* *A cycle* : for devices which stop by themselves (washing machine, dishwasher). The cycle is finished when the device has consumed no more than a threshold during a configured time. The time is `idleDelay`, in minutes, set on the device in `openhems.yaml` (10 by default). The threshold is `idlePower`, the power the device consumes when it does nothing. Set it on the device in `openhems.yaml` (5 W by default: raise it for a device with a bigger standby consumption, lower it for a device which works with very little power, like a small battery charger). Strategies don't switch off the device before the end of its cycle (safety still does: over-load, constraints). The estimated duration is used to choose when to start.
+* *The cheapest periods or solar surplus* : run whenever the price is the lowest of the next 24 hours (off-peak hours for dynamic contracts) or there is solar surplus, until cancelled or until the given time. Available with the `planner` strategy, and with `offpeak` (off-peak hours only, without surplus).
+
 offpeak
 _______
 
@@ -152,6 +159,18 @@ Parameters:
 * *startPenalty* : Cost of a start, so that the plan is not cut in many short runs (default 0.001).
 
 * *historyDays* : Days of history used for forecasts (default 7).
+
+* *surplus* : React to the real solar surplus, on top of the plan (default False). See below.
+
+* *surplusDelay* : Seconds the surplus must last before starting a device, and must be missing before stopping it (default 120).
+
+With `surplus: true`, a scheduled device can also run outside of its planned slots. Each loop, OpenHEMS looks at the power exported to the grid (negative `currentPower` of the `PublicPowerGrid`, never more than the production of the solar panels if they are declared), and there is enough surplus for a device if:
+
+* *surplusPower* is set on the device: the surplus is at least this number of Watts.
+* Else, the surplus covers all the power of the device (`maxPower` to start it, its current power once on).
+* Else, the surplus covers enough of it for the run to cost no more than in the cheapest hours before the deadline. The covered part costs the sell price, the rest the buy price, over the remaining duration. Example: 0.20 in peak hours, 0.10 in off-peak hours, nothing earned by selling: a 2000 W device starts from 1000 W of surplus.
+
+Devices start one at a time, by priority. When a device stops running on surplus, what is left of its duration is planned again.
 
 swithoff
 ________

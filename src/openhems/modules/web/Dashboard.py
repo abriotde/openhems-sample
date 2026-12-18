@@ -12,7 +12,9 @@ from openhems.modules.util.cast_utility import CastUtililty
 
 # from openhems.modules.network import OpenHEMSSchedule
 from openhems.modules.network.homestate_updater import HomeStateUpdater
-from openhems.modules.web.web_streamlit import OpenhemsHTTPServer
+from openhems.modules.web.web_streamlit import OpenhemsHTTPServer, get_http_configuration
+from openhems.modules.web.config_state import is_restart_needed
+from openhems.modules.web import remote_help
 from openhems.modules.util import (
  	ConfigurationManager
 )
@@ -174,6 +176,14 @@ def manage_schedules_page2(mode=0):
     """
     if mode==0:
         st.title("Gestion des programmations")
+    if is_restart_needed(get_http_configuration()):
+        st.warning("La configuration a été modifiée. Redémarrez OpenHEMS "
+            "pour que les modifications soient prises en compte.",
+            icon=":material/restart_alt:")
+    helper = remote_help.from_session_data(get_http_configuration())
+    if helper is not None and helper.expires_at() is not None:
+        st.warning("L'aide à distance est activée. Vous pouvez l'arrêter depuis la page Support.",
+            icon=":material/lock_open:")
     # Get schedules from the UnixSocketServer (core server)
     schedules = OpenhemsHTTPServer.get_socket_client().get_schedule()
     # print("DEBUG schedule:", schedules, file=sys.stderr)
@@ -181,26 +191,31 @@ def manage_schedules_page2(mode=0):
         st.warning("Erreur lors de la récupération des appareils programmables.")
         return
 
-    def on_node_change():
-        print("on_node_change(",")")
+    error = st.session_state.pop("program_error", None)
+    if error:
+        st.error(error, title="La programmation n'a pas été enregistrée")
 
+    changed = False
     for node_id, node in schedules.items():
-        timeout = node.get("timeout_dt", None)
-        if timeout is not None:
-            timeout = datetime.strptime(timeout, "%Y-%m-%d %H:%M")
         node["id"] = node_id
-        result = get_device_programm_component(node, on_node_change=on_node_change)
-        if result.node:
-            # print("Node: ", result.node)
-            duration = result.node.get("duration")
-            timeout = result.node.get("timeout")
-            if not timeout or timeout=="0": # "" when the field is cleared
-                timeout = None
-            else:
-                timeout = CastUtililty.to_type_datetime(timeout).strftime("%Y-%m-%d %H:%M")
-            print(" = ", duration, timeout)
-            OpenhemsHTTPServer.get_socket_client()\
-                .update_schedule(node_id, duration, timeout)
+        result = get_device_programm_component(node)
+        program = result.get("program")
+        if program:
+            send_program(node_id, dict(program))
+            changed = True
+    if changed: # Display the new state given by the core
+        st.rerun()
+
+def send_program(node_id, program):
+    """
+    Send to the core the programming asked for a device.
+    """
+    timeout = program.get("timeout")
+    program["timeout"] = None if not timeout or timeout=="0" else \
+        CastUtililty.to_type_datetime(timeout).strftime("%Y-%m-%d %H:%M")
+    answer = OpenhemsHTTPServer.get_socket_client().program_device(node_id, program)
+    if answer is not True:
+        st.session_state.program_error = str(answer)
 
 def main():
     """

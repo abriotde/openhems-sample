@@ -4,13 +4,13 @@ Check that conditions are evaluated without executing arbitrary Python code.
 """
 import unittest
 from unittest.mock import MagicMock
-from openhems.modules.network.schedule import OpenHEMSSchedule
+from openhems.modules.network.schedule import DurationSchedule
 from openhems.modules.util import safe_eval, UnsafeExpressionException
 
 
 class TestSafeEval(unittest.TestCase):
     """
-    safe_eval() and the conditions of OpenHEMSSchedule
+    safe_eval() and the conditions of DurationSchedule
     """
     def test_allowed_expressions(self):
         """Constants, comparisons, boolean and arithmetic operators, given functions."""
@@ -41,7 +41,7 @@ class TestSafeEval(unittest.TestCase):
         node.lock = None
         updater = node.network.network_updater
         updater.get_entity_value.return_value = 50
-        schedule = OpenHEMSSchedule("car", "Car", node)
+        schedule = DurationSchedule("car", "Car", node)
         schedule.set_condition("{{ get_val('sensor.carcharge') }} < 80")
         self.assertTrue(schedule.is_scheduled())
         updater.register_entity.assert_called_with("sensor.carcharge", "str")
