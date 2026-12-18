@@ -25,6 +25,7 @@ from openhems.modules.web.driver_vpn import (
 )
 from openhems.modules.util import get_logger as OpenHEMSGetLogger
 from openhems.modules.web.config_state import config_fingerprint
+from openhems.modules.web.remote_help import start_watchdog as start_remote_help_watchdog
 
 ROOT_PATH = Path(__file__).parents[3]
 
@@ -95,6 +96,10 @@ class OpenhemsHTTPServer():
         Run the web server throw a subprocess (bash cmd)
         """
         st.title("OpenHEMS")
+        # Even if the feature is disabled: it ends a session which would still be open.
+        main_conf = self.configurator.get_main_yaml_conf_filepath()
+        if main_conf is not None and not test_mode:
+            start_remote_help_watchdog(main_conf.parent)
         print("Run on port ", self.port)
         streamlit_app_path = str(ROOT_PATH / "openhems/modules/web/Dashboard.py")
         cmd = [sys.executable, "-m", "streamlit",

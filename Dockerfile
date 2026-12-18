@@ -110,6 +110,9 @@ LABEL \
 EXPOSE 8000
 VOLUME /log /app/config
 
+# NetBird client for the remote help. The daemon runs in a sidecar container.
+COPY --from=netbirdio/netbird:0.85.2 /usr/local/bin/netbird /usr/local/bin/netbird
+
 # Point d'entrée (adaptez le chemin si nécessaire)
 ENTRYPOINT ["uv", "run", "--directory", "/app", "openhems",\
   "-l", "/log/openhems.log", "--docker"]

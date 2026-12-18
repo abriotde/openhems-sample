@@ -6,6 +6,9 @@ config/secrets_emhass.yaml
 config/config_emhass.yaml
 config/config.inc.sh
 config/openhems.secret.yaml
+config/.remote_help.json
+config/.tmp.*.yaml
+config/*.bak
 # For pip PyPi
 dist/
 venv/

@@ -4,7 +4,6 @@ Page for OpenHEMS configuration, with two modes:
 - Assistant: a step-by-step assistant to fill the configuration
   (see openhems.modules.web.assistant)
 """
-import os
 from enum import Enum
 import yaml
 import jsonschema
@@ -14,7 +13,10 @@ from openhems.modules.util import obj_differ
 from openhems.modules.web import OpenhemsHTTPServer
 from openhems.modules.web.assistant import run_assistant
 from openhems.modules.web.assistant.config_file import (
-    load_schema, validate_config, save_config
+    load_schema, validate_config, dump_config, write_atomic
+)
+from openhems.modules.web.config_secrets import (
+    MASK, mask_text, unmask, SecretProtectionException
 )
 
 class ConfigEditionState(Enum):
@@ -28,52 +30,54 @@ class ConfigEditionState(Enum):
 
 def yaml_editor_page(config_page, conf):
     """
-    Display the YAML editor page (as plaintext).
+    Display the YAML editor page (as plaintext). Secrets are masked.
     """
     st.title("✍️ Éditeur YAML Avancé")
     json_schema = load_schema()
     state = ConfigEditionState.YAML_EDITOR.value
-    use_tmp_file = (not st.session_state.conf_has_updated_running) and st.session_state.conf_differs
-    if use_tmp_file:
-        # We will edit a temporary file with the running conf (Can be many files combined)
-        # We will swap them at end
-        config_page_edit = str(config_page.parents[0]) + "/.tmp." + str(config_page.name)
-        # print("config_page_edit:", config_page_edit, "; from:", config_page)
-        conf = get_current_configuration()
-        with open(config_page_edit, "w", encoding="utf-8") as f0:
-            f0.write(yaml.dump(conf))
+    use_running = (not st.session_state.conf_has_updated_running) and st.session_state.conf_differs
+    if use_running:
+        # We edit the running conf (Can be many files combined). It will replace the main file.
+        initial_text = mask_text(dump_config(conf))
     else:
-        config_page_edit = config_page
-    with open(config_page_edit, "r", encoding="utf-8") as f1:
-        initial_text = f1.read()
-        # st.write(f"ddd{initial_text}.")
-        monaco_return = monaco_editor(
-            initial_text,
-            schema=json_schema,
-            height=500,
-            # a unique key avoids to reload the editor each time the content changed
-            key="monaco_editor",
-        )
-        if monaco_return is not None:
-            yaml_content = monaco_return.get('text')
-        else:
-            yaml_content = initial_text # Force generate error
-        try:
-            validate_config(config=yaml_content, schema=json_schema)
-            st.success("✅ Fichier YAML valide !")
-            col1, col2 = st.columns(2)
-            with col1:
-                if st.button("💾 Sauvegarder"):
-                    save_config(yaml_content, config_page_edit, schema=json_schema)
-                    if use_tmp_file:
-                        os.rename(config_page_edit, config_page)
-                        st.session_state.conf_has_updated_running = True # (even if no change)
+        with open(config_page, "r", encoding="utf-8") as f1:
+            initial_text = mask_text(f1.read())
+    st.caption(f"Les jetons et mots de passe sont cachés (`{MASK}`). "
+        "Laissez tel quel pour les conserver, ou remplacez pour les changer.")
+    monaco_return = monaco_editor(
+        initial_text,
+        schema=json_schema,
+        height=500,
+        # a unique key avoids to reload the editor each time the content changed
+        key="monaco_editor",
+    )
+    if monaco_return is not None:
+        yaml_content = monaco_return.get('text')
+    else:
+        yaml_content = initial_text # Force generate error
+    try:
+        validate_config(config=yaml_content, schema=json_schema)
+        st.success("✅ Fichier YAML valide !")
+        col1, col2 = st.columns(2)
+        with col1:
+            if st.button("💾 Sauvegarder"):
+                paths = st.session_state.configurator.get_paths_list()
+                try:
+                    to_save = unmask(yaml_content, paths, config_page)
+                except SecretProtectionException as e:
+                    st.error(str(e))
+                else:
+                    # Not validated again: an error message would quote the secrets.
+                    write_atomic(config_page, to_save)
+                    st.session_state.conf_has_updated_running = True # (even if no change)
                     st.success("✅ Fichier YAML sauvegardé !")
-            with col2:
-                if st.button("✏️ Assistant d'édition de configuration"):
-                    state = ConfigEditionState.ASSISTANT_WARNING.value
-        except (jsonschema.exceptions.ValidationError, jsonschema.exceptions.SchemaError) as e:
-            st.error(f"❌ Fichier YAML invalide selon le schéma JSON. : {e}")
+        with col2:
+            if st.button("✏️ Assistant d'édition de configuration"):
+                state = ConfigEditionState.ASSISTANT_WARNING.value
+    except (jsonschema.exceptions.ValidationError, jsonschema.exceptions.SchemaError) as e:
+        st.error(f"❌ Fichier YAML invalide selon le schéma JSON. : {e}")
+    except yaml.YAMLError:
+        st.error("❌ Fichier YAML invalide.")
     return state
 
 # @st.cache_data(ttl=3600)

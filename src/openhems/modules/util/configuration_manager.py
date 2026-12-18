@@ -230,7 +230,7 @@ class ConfigurationManager():
 			self._load(value, init, k+'.')
 		else:
 			if not init and not k in self._conf:
-				msg = "key='"+k+"' is not valid in "+str(self._conf)+"."
+				msg = "key='"+k+"' is not valid in "+str(sorted(self._conf))+"." # Keys only: values contain secrets
 				self.logger.error(msg)
 				raise ConfigurationException(msg)
 			# self.logger.debug("Configuration[%s] = %s", k, value)

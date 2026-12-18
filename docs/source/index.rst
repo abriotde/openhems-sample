@@ -30,5 +30,6 @@ Contents
    installation_from_scratch
    configure
    configure_nodes
+   remote_help
    architecture
    api

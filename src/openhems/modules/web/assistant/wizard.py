@@ -4,6 +4,7 @@ Configuration assistant : a step by step form to create or update the OpenHEMS c
 import difflib
 import jsonschema
 import streamlit as st
+from openhems.modules.web.config_secrets import mask_config
 from . import model
 from .config_file import load_config, save_config, dump_config
 from .steps_energy import grid_step, solar_step, battery_step
@@ -84,7 +85,10 @@ class Wizard:
             st.info("Aucune modification par rapport à la configuration actuelle.")
         else:
             st.markdown("Voici ce qui va changer dans votre fichier de configuration :")
-            diff = difflib.unified_diff(before.splitlines(), after.splitlines(),
+            # Displayed: without the secrets (they can be in the context lines).
+            shown_before = dump_config(mask_config(self.config))
+            shown_after = dump_config(mask_config(model.build_config(self.draft, self.config)))
+            diff = difflib.unified_diff(shown_before.splitlines(), shown_after.splitlines(),
                 "Configuration actuelle", "Nouvelle configuration", lineterm="")
             st.code("\n".join(diff), language="diff")
             st.caption("L'ancien fichier sera conservé avec l'extension .bak "

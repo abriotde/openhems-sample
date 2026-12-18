@@ -14,6 +14,7 @@ from openhems.modules.util.cast_utility import CastUtililty
 from openhems.modules.network.homestate_updater import HomeStateUpdater
 from openhems.modules.web.web_streamlit import OpenhemsHTTPServer, get_http_configuration
 from openhems.modules.web.config_state import is_restart_needed
+from openhems.modules.web import remote_help
 from openhems.modules.util import (
  	ConfigurationManager
 )
@@ -179,6 +180,10 @@ def manage_schedules_page2(mode=0):
         st.warning("La configuration a été modifiée. Redémarrez OpenHEMS "
             "pour que les modifications soient prises en compte.",
             icon=":material/restart_alt:")
+    helper = remote_help.from_session_data(get_http_configuration())
+    if helper is not None and helper.expires_at() is not None:
+        st.warning("L'aide à distance est activée. Vous pouvez l'arrêter depuis la page Support.",
+            icon=":material/lock_open:")
     # Get schedules from the UnixSocketServer (core server)
     schedules = OpenhemsHTTPServer.get_socket_client().get_schedule()
     # print("DEBUG schedule:", schedules, file=sys.stderr)

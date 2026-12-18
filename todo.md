@@ -100,6 +100,14 @@ Good "first issue" and "help wanted" labels.
 
 
 # Idea
-* Atomic config save (temp file + os.replace)	save_config truncates the file and then writes. A crash in between leaves a broken config	Small
-* Harden the Unix socket (message framing + timeout)	The server does one recv(4096) with no timeout, on a single thread. A long request is cut off, and a silent client blocks the dashboard	Small
+## VPN
+
+* Tailscale	Mesh VPN on WireGuard, outbound only	Very easy, has a Home Assistant add-on, access rules	Third-party service, check the plan limits for a fleet
+* NetBird	Same idea	Open source, self-hostable	You run a server if you self-host
+* Reverse SSH	The box opens an SSH tunnel to your VPS	Simple, no product to depend on	You manage the VPS, keys and hardening
+* upterm / tmate	User starts a shared terminal and sends you the link	Almost nothing to set up, ends when closed	Terminal only, the link is the access
+* RustDesk	Open-source TeamViewer	Good if the user has a PC at home	Poor fit for a headless box
+
+
+
 
