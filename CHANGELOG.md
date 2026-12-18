@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.4 - 2026-12-18
 ### Improvement
 * Core : Planner strategy : live reaction to solar surplus (`surplus: true`). A scheduled device can run outside of its plan when there is enough surplus: `surplusPower` if set, else its max power, or enough to cost no more than in the cheapest hours.
 * Web : New configuration assistant. Grid and contract (Base, off-peak, Tempo, Sobry, Frank), solar panels and surplus, battery, devices with constraints. It is pre-filled with the current configuration and shows the changes before saving.
