@@ -4,6 +4,11 @@ api:
   username: "" # Domoticz only
   password: "" # Domoticz only
   ssl_certificate: /etc/letsencrypt/live/xxx/cert.pem
+driver: # Consumption of a Linky without instantaneous power (TIC). Example : {class: france_linky, version: 2.0, conso_token: XXX, conso_prm: "12345678901234"}
+  class: "" # "" (none) or france_linky (Conso API, https://conso.boris.sh)
+  version: 2.0
+  conso_token: ""
+  conso_prm: ""
 localization:
   latitude: 48.430883803968456
   longitude: -2.2153649964972693

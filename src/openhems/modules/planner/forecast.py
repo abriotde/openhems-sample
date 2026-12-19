@@ -18,10 +18,16 @@ class HistoryProfile:
 	SOLAR = "solarpanel"
 	DEVICES = ("switch", "feedbackswitch")
 
-	def __init__(self, slot_minutes:int=30):
+	def __init__(self, slot_minutes:int=30, external_base:dict=None):
+		"""
+		:param dict external_base: mean consumption (W) by slot of the day, from the Linky meter
+		  (see ConsoApi.mean_by_slot()). Used only for slots without recorded history, and it
+		  contains the devices switched by OpenHEMS, so it can over-estimate a little.
+		"""
 		self.slot_minutes = slot_minutes
 		self._solar = {}
 		self._base = {}
+		self._external_base = external_base or {}
 
 	def _key(self, when):
 		return (when.hour * 60 + when.minute) // self.slot_minutes
@@ -73,4 +79,7 @@ class HistoryProfile:
 		"""
 		:return: Forecast of the power (W) consumed by others devices at this time, None if unknown
 		"""
-		return self._base.get(self._key(when))
+		key = self._key(when)
+		if key in self._base:
+			return self._base[key]
+		return self._external_base.get(key)

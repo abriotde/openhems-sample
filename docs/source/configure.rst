@@ -84,6 +84,25 @@ This section is used to configure access to Home-Assistant API. It's is very imp
 
 * *ssl_certificate* : A file path to the SSL certificate. For the moment it's not corectly managed
 
+
+Driver
+~~~~~~
+
+Sometimes we can get more informations about consumption with API. There is driver to get some informations.
+In France, if your Linky does not give the instantaneous power (TIC). OpenHEMS can reads your consumption of the previous days from `Conso API <https://conso.boris.sh/>`_ (free) to forecast the consumption of the house::
+
+  driver: {class: france_linky, version: 2.0, conso_token: XXX, conso_prm: "12345678901234"}
+
+* *class*: `france_linky` (the only driver for the moment). Other countries could be added in `openhems/modules/planner/driver`.
+
+* *version*: version of the API of the driver (2.0 : Enedis "Mesure synchrone v2").
+
+* *conso_token*: create it on https://conso.boris.sh/ (you log in to your Enedis account and allow the sharing).
+
+* *conso_prm*: the PRM of your meter (14 digits, between quotes).
+
+Also enable "Enregistrement de la consommation horaire" and "Collecte de ma consommation horaire" on https://mon-compte-particulier.enedis.fr/enregistrement-collecte-donnees. The grid node can then have no *currentPower*, but OpenHEMS can't see the real power of the house: it can't protect from exceeding the subscribed power, nor detect a solar surplus. Data are available the day after, around 8h, and requested at most once a day. The configuration assistant proposes these settings.
+
 Server
 ~~~~~~
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+### Improvement
+* Core/planner/driver : Conso API (https://conso.boris.sh) for a Linky without instantaneous power (TIC). With the `driver` section (`{class: france_linky, version: 2.0, conso_token, conso_prm}`, driver in `modules/planner/driver`), the planner uses the consumption of the previous days (load curve, requested once a day at most) when it has no recorded history, and the grid node can have no `currentPower`.
+* Web : The configuration assistant asks if the Linky gives the instantaneous power. If not, it explains how to create the Conso API token (with the link) and saves it. The token is hidden in the web interface like the other secrets.
+
 ## 0.4.4 - 2026-12-18
 ### Improvement
 * Core : Planner strategy : live reaction to solar surplus (`surplus: true`). A scheduled device can run outside of its plan when there is enough surplus: `surplusPower` if set, else its max power, or enough to cost no more than in the cheapest hours.

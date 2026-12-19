@@ -280,6 +280,27 @@ class TestWizard(unittest.TestCase):
         self.assertEqual(device["maxPower"], 2200)
         self.assertEqual(device["constraints"], {"minDurationOn": 7200})
 
+    def test_linky_without_tic_uses_conso_api(self, *_):
+        """Without instantaneous power : link to create the token, then it is saved in 'api'."""
+        self.app.run()
+        self.click("assistant_next")
+        self.app.toggle(key="assistant_grid_has_tic").set_value(False).run()
+        self.assertFalse(self.app.exception)
+        self.assertIn("https://conso.boris.sh/", " ".join(m.value for m in self.app.markdown))
+        self.assertTrue(self.app.button(key="assistant_next").disabled)
+        self.app.text_input(key="assistant_grid_conso_prm").input("12345678901234").run()
+        self.app.text_input(key="assistant_grid_conso_token").input("my-secret-token").run()
+        self.assertFalse(self.app.button(key="assistant_next").disabled)
+        for _step in range(4):
+            self.click("assistant_next")
+        shown = " ".join(c.value for c in self.app.code)
+        self.assertNotIn("my-secret-token", shown)
+        self.click("assistant_save")
+        saved = yaml.safe_load(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(saved["driver"], {"class": "france_linky", "version": 2.0,
+            "conso_prm": "12345678901234", "conso_token": "my-secret-token"})
+        self.assertNotIn("currentPower", saved["network"]["nodes"][0])
+
     def test_cancel_device_edit(self, *_):
         """Cancelling the edition of a device discards the changes."""
         self.app.run()

@@ -4,6 +4,7 @@ Each step displays its form and returns the list of problems preventing to go on
 """
 import streamlit as st
 from . import model
+from openhems.modules.planner.driver.france_linky_api import URL_CREATE_TOKEN, URL_ENEDIS_CONSENT
 from .widgets import bound, entity_input
 
 CONTRACT_LABELS = {
@@ -45,16 +46,44 @@ def _contract_form(draft):
         _price("Prix de revente du kWh injecté (€)", contract, "sell_price")
 
 
+def _conso_api_form(grid):
+    """Settings of Conso API, for a Linky without instantaneous power."""
+    st.info("**Conso API** est un service gratuit qui donne la consommation de votre compteur "
+        "Linky, mais seulement celle des jours précédents (disponible le lendemain vers 8h). "
+        "OpenHEMS s'en sert pour prévoir votre consommation habituelle.")
+    st.markdown(
+        f"1. [Créez votre token sur Conso API]({URL_CREATE_TOKEN}) : connectez-vous à votre "
+        "espace Enedis et autorisez le partage de vos données.\n"
+        f"2. Sur [votre compte Enedis]({URL_ENEDIS_CONSENT}), activez « Enregistrement de la "
+        "consommation horaire » et « Collecte de ma consommation horaire ».\n"
+        "3. Copiez ici le PRM (14 chiffres) et le token.")
+    bound(st.text_input, "PRM du compteur Linky (14 chiffres)", grid, "conso_prm",
+        scope="grid", max_chars=14,
+        help="Point de livraison, sur votre facture ou dans votre espace Enedis.")
+    bound(st.text_input, "Token de Conso API", grid, "conso_token", scope="grid",
+        type="password", autocomplete="off",
+        placeholder="Token enregistré : laissez vide pour le conserver"
+            if grid.conso_token_saved else "Collez le token ici",
+        help="Il n'est jamais affiché une fois enregistré.")
+
+
 def grid_step(draft):
     """Public power grid and electricity contract."""
     grid = draft.grid
     bound(st.toggle, "Je suis raccordé au réseau public", grid, "enabled", scope="grid")
     if grid.enabled:
         st.subheader("Compteur")
-        entity_input("Capteur de puissance du compteur (W)", grid, "power_id", scope="grid",
-            domain="sensor",
-            help_text="Puissance soutirée au réseau. Elle doit devenir négative en cas "
-                "d'injection pour que le surplus solaire soit détecté.")
+        bound(st.toggle, "Mon compteur Linky me donne la puissance instantanée (TIC)", grid,
+            "has_tic", scope="grid",
+            help="Par exemple avec un module TIC (Zlinky, Ecowatt...) ou un compteur d'énergie "
+                "dans Home-Assistant. Sinon, OpenHEMS utilise Conso API.")
+        if grid.has_tic:
+            entity_input("Capteur de puissance du compteur (W)", grid, "power_id", scope="grid",
+                domain="sensor",
+                help_text="Puissance soutirée au réseau. Elle doit devenir négative en cas "
+                    "d'injection pour que le surplus solaire soit détecté.")
+        else:
+            _conso_api_form(grid)
         with st.container(horizontal=True):
             bound(st.number_input, "Puissance maximale (W)", grid, "max_power", scope="grid",
                 min_value=500, step=500,

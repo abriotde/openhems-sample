@@ -13,10 +13,14 @@ import yaml
 
 MASK = "__MASQUE__"
 SECRET_KEYS = ("long_lived_token", "password")
+# Secrets of the other sections. They are only sent to the service of their driver, an address
+# which can't be configured, so changing 'api.url' doesn't put them at risk.
+OTHER_SECRETS = {"driver": ("conso_token",)}
 # Keys which decide where the secrets are sent, and how the server is authenticated.
 DESTINATION_KEYS = ("url", "ssl_certificate")
 _SECRET_LINE = re.compile(
-    r"""(?m)^([ \t]*['"]?(?:long_lived_token|password)['"]?[ \t]*:)[ \t]*(?!['"]{2}[ \t]*$)\S.*$""")
+    r"""(?m)^([ \t]*['"]?(?:"""+"|".join(SECRET_KEYS+("conso_token",))+r""")['"]?[ \t]*:)"""
+    r"""[ \t]*(?!['"]{2}[ \t]*$)\S.*$""")
 _JWT = re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+")
 
 
@@ -31,6 +35,17 @@ def _api(config) -> dict:
     return api if isinstance(api, dict) else {}
 
 
+def _section(config, name) -> dict:
+    section = config.get(name) if isinstance(config, dict) else None
+    return section if isinstance(section, dict) else {}
+
+
+def _secret_sections(config):
+    """(section, keys of secrets) of every section with secrets."""
+    return [(_api(config), SECRET_KEYS)] + [
+        (_section(config, name), keys) for name, keys in OTHER_SECRETS.items()]
+
+
 def _dump(config) -> str:
     return yaml.safe_dump(config, sort_keys=False, allow_unicode=True)
 
@@ -40,10 +55,10 @@ def mask_config(config):
     Copy of the configuration with secrets replaced by MASK.
     """
     masked = copy.deepcopy(config)
-    api = _api(masked)
-    for key in SECRET_KEYS:
-        if api.get(key) not in (None, ""):
-            api[key] = MASK
+    for section, keys in _secret_sections(masked):
+        for key in keys:
+            if section.get(key) not in (None, ""):
+                section[key] = MASK
     return masked
 
 
@@ -58,10 +73,11 @@ def mask_text(text:str) -> str:
     except yaml.YAMLError:
         return masked
     expected = mask_config(config)
-    for key in SECRET_KEYS: # A copy of a secret in a comment
-        value = str(_api(config).get(key) or "")
-        if len(value) >= 8:
-            masked = masked.replace(value, MASK)
+    for section, keys in _secret_sections(config): # A copy of a secret in a comment
+        for key in keys:
+            value = str(section.get(key) or "")
+            if len(value) >= 8:
+                masked = masked.replace(value, MASK)
     try:
         if yaml.safe_load(masked) == expected:
             return masked
@@ -108,6 +124,14 @@ def unmask(text:str, paths, main_path) -> str:
                 api[key] = stored[key]
             else: # It comes from an other file (secret file): keep it there.
                 del api[key]
+    for name, keys in OTHER_SECRETS.items():
+        section, saved = _section(config, name), _section(_read(main_path), name)
+        for key in keys:
+            if section.get(key) == MASK:
+                if key in saved:
+                    section[key] = saved[key]
+                else: # From an other file (secret file): keep it there.
+                    del section[key]
     if _contains_mask(config):
         raise SecretProtectionException(
             f"« {MASK} » représente un secret caché, il ne peut pas être utilisé ailleurs.")
@@ -137,9 +161,12 @@ def unmask(text:str, paths, main_path) -> str:
 
     # Keep the text of the user (comments...) if only masks had to be replaced.
     restored = text
-    for key in SECRET_KEYS:
-        if key in stored:
-            value = json.dumps(stored[key])
+    saved_secrets = dict(stored) | {
+        k: v for name, keys in OTHER_SECRETS.items()
+        for k, v in _section(_read(main_path), name).items() if k in keys}
+    for key in SECRET_KEYS + tuple(k for keys in OTHER_SECRETS.values() for k in keys):
+        if key in saved_secrets:
+            value = json.dumps(saved_secrets[key])
             restored = re.sub(rf"""(?m)^([ \t]*{key}[ \t]*:[ \t]*)['"]?{MASK}['"]?""",
                 lambda m, value=value: m.group(1)+value, restored)
     try:

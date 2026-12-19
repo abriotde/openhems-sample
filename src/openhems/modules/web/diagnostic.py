@@ -49,7 +49,7 @@ SAFE_KEYS = frozenset("""
 """.split())
 # Keys whose value is a secret or locates the user: also removed from logs.
 SECRET_KEY = re.compile(
-    r"token|password|secret|api_?key|username|url|latitude|longitude", re.IGNORECASE)
+    r"token|password|secret|api_?key|username|url|latitude|longitude|prm", re.IGNORECASE)
 SECRET_PATTERNS = [
     re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+"), # JWT, like Home-Assistant tokens
     re.compile(r"(?i)(?<=bearer )\S+"),

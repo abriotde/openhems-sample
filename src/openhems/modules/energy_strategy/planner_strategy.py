@@ -23,7 +23,7 @@ from openhems.modules.network import Network, Switch
 from openhems.modules.network.schedule import ScheduleMode
 from openhems.modules.persistence import OptimizationRun
 from openhems.modules.planner import (
-	Need, HistoryProfile, build_slots, trim_slots, make_plan
+	Need, HistoryProfile, get_driver, build_slots, trim_slots, make_plan
 )
 from openhems.modules.util import CastUtililty, ConfigurationManager, RECOVERABLE_ERRORS
 from .energy_strategy import EnergyStrategy
@@ -50,7 +50,6 @@ class PlannerStrategy(EnergyStrategy):
 	def __init__(self, mylogger, network: Network,
 			configuration_global:ConfigurationManager, configurationStrategy:dict,
 			*, strategy_id:str="planner"):
-		del configuration_global
 		freq = int(configurationStrategy.get("freq") or 15)
 		super().__init__(strategy_id, network, mylogger, eval_frequency=freq)
 		self.slot_minutes = int(configurationStrategy.get("slot") or 30)
@@ -65,6 +64,9 @@ class PlannerStrategy(EnergyStrategy):
 		self.surplus = SurplusReaction(network, self.logger,
 			120 if delay is None else int(delay),
 			slot_minutes=self.slot_minutes, horizon_hours=self.horizon_hours)
+		# Consumption of the house from an external source (see section 'driver'), for users
+		# without instantaneous power. None if there is not.
+		self.driver = get_driver(configuration_global, days=self.history_days, logger=self.logger)
 		self.plan = None
 		self._plan_inputs = None # Inputs of the plan, to not plan again if nothing changed
 		self.logger.info("PlannerStrategy(freq=%s, slot=%s, horizon=%sh)",
@@ -78,6 +80,19 @@ class PlannerStrategy(EnergyStrategy):
 		if server is None:
 			return None
 		return server.get_bd_server().getRepository()
+
+	def _driver_base(self, now):
+		"""
+		Usual consumption of the house by slot of the day from the Linky meter (driver),
+		 {} if it is not configured or not available.
+		"""
+		if self.driver is None:
+			return {}
+		try:
+			self.driver.refresh(now)
+		except RECOVERABLE_ERRORS as e:
+			self.logger.error("PlannerStrategy : driver failed : %s", e)
+		return self.driver.mean_by_slot(self.slot_minutes)
 
 	def _price(self, function, default):
 		"""
@@ -189,7 +204,8 @@ class PlannerStrategy(EnergyStrategy):
 		if not self.eval_forced and self.plan is not None and inputs==self._plan_inputs:
 			self.logger.debug("PlannerStrategy : nothing changed, the plan is kept.")
 			return
-		profile = HistoryProfile(self.slot_minutes).fit(self._repository(), now, self.history_days)
+		profile = HistoryProfile(self.slot_minutes, self._driver_base(now))
+		profile.fit(self._repository(), now, self.history_days)
 		live_base = self._live_base()
 		for slot in slots:
 			middle = slot.start + (slot.end - slot.start) / 2

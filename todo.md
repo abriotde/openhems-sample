@@ -22,6 +22,7 @@
 - dev/rust : re-implement it as Rust or Go? Warning for IA...
 - Implement ISO-50001 : Certification for EMS.
 - One definition per config key	Adding idleDelay meant editing the schema, defaults, tooltips and loader by hand. A typed model could generate most of that	Large
+* Get TIC dayly : https://myelectricaldata.github.io/myelectricaldata_new/server-mode/features/gateway/ & https://conso.boris.sh/
 
 # To Check
 - Works with hybrid and standard inverters

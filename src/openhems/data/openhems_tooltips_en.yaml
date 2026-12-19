@@ -4,6 +4,11 @@ api:
   username: "Domoticz only : user name. Let empty if Domoticz trust the network of OpenHEMS."
   password: "Domoticz only : user password."
   ssl_certificate: "A file path to the SSL certificate. For the moment it's not corectly managed"
+driver:
+  class: "Source of the consumption if your Linky gives no instantaneous power (TIC). Only value: france_linky (Conso API)."
+  version: "Version of the API of the driver (2.0: Enedis Mesure synchrone v2)."
+  conso_token: "Personal token of Conso API, to create on https://conso.boris.sh/ (it gives the consumption of the previous days, used for forecasts)."
+  conso_prm: "PRM of your Linky meter (14 digits, on your bill or in your Enedis account). Write it between quotes."
 localization:
   latitude: "The home lattitude (usefull for solar-panel and wether predictions)"
   longitude: "The home longitude (usefull for solar-panel and wether predictions)"

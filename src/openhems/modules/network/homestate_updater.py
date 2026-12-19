@@ -258,7 +258,15 @@ class HomeStateUpdater:
 		Return a PublicPowerGrid according nodeConf 
 		"""
 		self.tmp = "publicpowergrid"
-		current_power = self._get_feeder(node_conf, "currentPower", "int")
+		if node_conf.get("currentPower") in (None, "") and self.conf.get("driver.class"):
+			# No instantaneous power (TIC) : the consumption given by the driver is used to plan.
+			self.logger.warning("Grid '%s' has no currentPower : OpenHEMS can't see the real power "
+				"of the house, so it can't protect from exceeding the subscribed power, nor "
+				"detect a solar surplus. Plans use the consumption from the driver '%s'.",
+				nameid, self.conf.get("driver.class"))
+			current_power = ConstFeeder(0, nameid=self.tmp+".currentPower", expected_type="int")
+		else:
+			current_power = self._get_feeder(node_conf, "currentPower", "int")
 		margin_power = self._get_feeder(node_conf, "marginPower", "int")
 		max_power = self._get_feeder(node_conf, "maxPower", "int")
 		min_power = self._get_feeder(node_conf, "minPower", "int")

@@ -32,6 +32,31 @@
       "required": [],
       "additionalProperties": false
     },
+    "driver": {
+      "type": "object",
+      "description": "Source of the consumption of the house for a Linky without instantaneous power (TIC)",
+      "properties": {
+        "class": {
+          "type": "string",
+          "enum": ["france_linky"],
+          "description": "Driver : france_linky (Conso API, https://conso.boris.sh)"
+        },
+        "version": {
+          "type": ["number", "string"],
+          "description": "Version of the API of the driver (2.0 : Enedis Mesure synchrone v2)"
+        },
+        "conso_token": {
+          "type": "string",
+          "description": "Token of Conso API (https://conso.boris.sh)"
+        },
+        "conso_prm": {
+          "type": ["string", "integer"],
+          "description": "PRM (14 digits) of the Linky meter"
+        }
+      },
+      "required": ["class"],
+      "additionalProperties": false
+    },
     "localization": {
       "type": "object",
       "properties": {
@@ -263,8 +288,17 @@
                 "required": ["class"]
               }
             },
-            "required": ["id", "class", "currentPower"],
+            "required": ["id", "class"],
             "allOf": [
+              {
+                "description": "Only the grid can go without currentPower (Linky without TIC, see the driver section)",
+                "if": {
+                  "properties": { "class": { "not": { "enum": ["PublicPowerGrid", "publicpowergrid"] } } }
+                },
+                "then": {
+                  "required": ["currentPower"]
+                }
+              },
               {
                 "if": {
                   "properties": { "class": { "enum": ["PublicPowerGrid", "publicpowergrid"] } }

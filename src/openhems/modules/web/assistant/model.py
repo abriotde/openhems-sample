@@ -15,6 +15,7 @@ OFFPEAK = "offpeak"
 TEMPO = "tempo"
 SOBRY = "sobry"
 FRANK = "frank"
+FRANCE_LINKY = "france_linky" # Class of the driver of the Linky of France (Conso API)
 OTHER = "other" # A contract the assistant can't edit : kept untouched.
 CONTRACT_CLASSES = {
     "generic": OFFPEAK, "rteheurescreuses": OFFPEAK, "heurescreuses": OFFPEAK,
@@ -49,6 +50,11 @@ class Grid:
     max_power: int = 6000
     margin: int = 1000
     can_export: bool = False
+    # Linky without instantaneous power (TIC) : the consumption comes from Conso API.
+    has_tic: bool = True
+    conso_prm: str = ""
+    conso_token: str = "" # Typed by the user. Empty : the saved one is kept. Never read back.
+    conso_token_saved: bool = False
 
 
 @dataclasses.dataclass
@@ -215,6 +221,10 @@ def load_draft(config:dict) -> Draft:
         min_power = grid.get("minPower")
         draft.grid.can_export = isinstance(min_power, (int, float)) and min_power<0
         draft.contract = _read_contract(grid.get("contract") or {})
+        driver = _get_driver(config)
+        draft.grid.conso_token_saved = bool(driver.get("conso_token"))
+        draft.grid.conso_prm = str(driver.get("conso_prm") or "")
+        draft.grid.has_tic = not (draft.grid.conso_token_saved and not draft.grid.power_id)
     solar = _find_node(config, "solarpanel")
     if solar is not None:
         draft.solar.enabled = True
@@ -292,6 +302,8 @@ def _build_grid(draft:Draft, old:Draft, node):
             margin = node.pop("powerMargin")
             node.setdefault("marginPower", margin)
     _write(node, draft.grid, old_grid, GRID_KEYS)
+    if not draft.grid.has_tic:
+        node.pop("currentPower", None) # Without sensor, the core uses Conso API
     if old_grid is None or draft.grid.can_export!=old_grid.can_export:
         node["minPower"] = -draft.grid.max_power if draft.grid.can_export else 0
     node["contract"] = _build_contract(draft.contract, old_contract, node.get("contract"))
@@ -377,6 +389,30 @@ def _build_nodes(draft:Draft, old:Draft, config):
     return [n for i, n in enumerate(nodes) if i not in removed] + added
 
 
+def _get_driver(config:dict) -> dict:
+    """The 'driver' section, if it is the one of the Linky of France."""
+    driver = config.get("driver")
+    if isinstance(driver, dict) and str(driver.get("class", "")).lower()==FRANCE_LINKY:
+        return driver
+    return {}
+
+
+def _build_driver(draft:Draft, config:dict, result:dict):
+    """Write the Linky driver settings, only when the user has no instantaneous power."""
+    grid = draft.grid
+    if not grid.enabled or grid.has_tic:
+        return
+    driver = result.setdefault("driver", {})
+    if not _get_driver(config):
+        driver.clear()
+        driver.update({"class": FRANCE_LINKY, "version": 2.0})
+    saved = _get_driver(config)
+    if grid.conso_prm.strip()!=str(saved.get("conso_prm") or ""):
+        driver["conso_prm"] = grid.conso_prm.strip()
+    if grid.conso_token.strip():
+        driver["conso_token"] = grid.conso_token.strip()
+
+
 def _build_strategies(draft:Draft, old:Draft, config):
     strategies = copy.deepcopy(config.get("server", {}).get("strategies") or [])
     known = {s.get("id", s.get("class")) for s in strategies}
@@ -407,6 +443,7 @@ def build_config(draft:Draft, config:dict) -> dict:
     old = load_draft(config)
     result = copy.deepcopy(config)
     result.setdefault("network", {})["nodes"] = _build_nodes(draft, old, config)
+    _build_driver(draft, config, result)
     strategies = _build_strategies(draft, old, config)
     if strategies or "strategies" in result.get("server", {}):
         result.setdefault("server", {})["strategies"] = strategies
@@ -433,8 +470,14 @@ def check_grid(draft:Draft) -> list:
     errors = []
     if not draft.grid.enabled:
         return errors
-    if not draft.grid.power_id.strip():
-        errors.append("Indiquez le capteur de puissance du compteur.")
+    if draft.grid.has_tic:
+        if not draft.grid.power_id.strip():
+            errors.append("Indiquez le capteur de puissance du compteur.")
+    else:
+        if not re.fullmatch(r"\d{14}", draft.grid.conso_prm.strip()):
+            errors.append("Le PRM du compteur Linky comporte 14 chiffres.")
+        if not draft.grid.conso_token.strip() and not draft.grid.conso_token_saved:
+            errors.append("Indiquez le token de Conso API.")
     if draft.grid.margin>=draft.grid.max_power:
         errors.append("La marge de sécurité doit être inférieure à la puissance maximale.")
     if draft.contract.kind in (OFFPEAK, TEMPO):
@@ -496,6 +539,11 @@ def get_warnings(draft:Draft, config:dict) -> list:
     if "offpeak" in classes and draft.contract.kind not in WITH_OFFPEAK_HOURS + (OTHER,):
         warnings.append("Des appareils sont en mode « Heures creuses » "
             "mais le contrat n'a pas d'heures creuses.")
+    if draft.grid.enabled and not draft.grid.has_tic:
+        warnings.append("Sans puissance instantanée, OpenHEMS ne voit pas la consommation réelle "
+            "de la maison : il ne peut pas vous protéger d'un dépassement de la puissance "
+            "souscrite, ni détecter un surplus solaire. Les plannings se basent sur la "
+            "consommation habituelle de Conso API (données de la veille).")
     grid = _find_node(config, "publicpowergrid")
     if grid is not None and "powerMargin" in grid:
         warnings.append("Votre configuration utilise `powerMargin`, qu'OpenHEMS ne lit pas "
