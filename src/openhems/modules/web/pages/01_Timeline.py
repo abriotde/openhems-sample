@@ -18,8 +18,9 @@ def timelines2dataframe(periods):
     Convert periods sent by the core to a pandas DataFrame.
     """
     df = pd.DataFrame(periods, columns=["device", "start", "end", "kind", "source", "reason"])
-    df["start"] = pd.to_datetime(df["start"])
-    df["end"] = pd.to_datetime(df["end"])
+    # Mixed ISO strings, with or without microseconds.
+    df["start"] = pd.to_datetime(df["start"], format="ISO8601")
+    df["end"] = pd.to_datetime(df["end"], format="ISO8601")
     df["Type"] = df["kind"].map(LABELS)
     return df
 
