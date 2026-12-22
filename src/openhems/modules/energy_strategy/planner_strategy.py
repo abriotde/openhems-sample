@@ -68,6 +68,7 @@ class PlannerStrategy(EnergyStrategy):
 		# without instantaneous power. None if there is not.
 		self.driver = get_driver(configuration_global, days=self.history_days, logger=self.logger)
 		self.plan = None
+		self._anchors = {} # node id => (schedule, time it was first planned)
 		self._plan_inputs = None # Inputs of the plan, to not plan again if nothing changed
 		self.logger.info("PlannerStrategy(freq=%s, slot=%s, horizon=%sh)",
 			freq, self.slot_minutes, self.horizon_hours)
@@ -115,18 +116,36 @@ class PlannerStrategy(EnergyStrategy):
 		"""
 		return isinstance(node, Switch) and not isinstance(node, FeedbackSwitch)
 
+	def _default_deadline(self, node, schedule, now):
+		"""
+		Deadline of a device programmed without one : the horizon, counted from the first time
+		 we see this programming. It must not slide with the time : else, each evening the
+		 cheapest night would be the next one (Exp: Tempo, blue tomorrow) and the device
+		 would wait forever. Once it is reached, the device is "late" and runs as soon as possible.
+		"""
+		anchor = self._anchors.get(node.id)
+		if anchor is None or anchor[0] is not schedule:
+			anchor = (schedule, now)
+			self._anchors[node.id] = anchor
+		return anchor[1] + datetime.timedelta(hours=self.horizon_hours)
+
 	def _needs(self, now, first_slot_end):
 		"""
 		Scheduled devices, as needs for the planner.
 		"""
 		needs = []
+		planned_ids = set()
 		for node in self.get_nodes():
 			if not self._is_plannable(node) or not node.is_scheduled():
 				continue
 			schedule = node.get_schedule()
 			if not schedule.is_planned:
 				continue
-			deadline = schedule.timeout if isinstance(schedule.timeout, datetime.datetime) else None
+			planned_ids.add(node.id)
+			if isinstance(schedule.timeout, datetime.datetime):
+				deadline = schedule.timeout
+			else:
+				deadline = self._default_deadline(node, schedule, now)
 			if deadline is not None and deadline<=now:
 				deadline = first_slot_end # Late : as soon as possible
 			constraints = node.get_constraints()
@@ -134,6 +153,9 @@ class PlannerStrategy(EnergyStrategy):
 			min_run = max(min_run or 0, schedule.get_min_run())
 			needs.append(Need(node.id, node.get_max_power(), schedule.duration, node.get_priority(),
 				deadline, min_run or 0, node.is_on()))
+		for node_id in list(self._anchors):
+			if node_id not in planned_ids: # Not programmed anymore
+				del self._anchors[node_id]
 		return needs
 
 	def _is_cheapest(self, now) -> bool:

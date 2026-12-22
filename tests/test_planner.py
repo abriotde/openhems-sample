@@ -252,6 +252,26 @@ class TestPlannerStrategy(utils.TestStrategy):
         self.loop(now=datetime(2025, 4, 10, 18, 0, 30))
         self.assertEqual(self.ha.state("switch.car"), "on")
 
+    def test_without_deadline_horizon_does_not_slide(self):
+        """
+        Without deadline, the horizon starts when the device is programmed. If it slid with the
+        time, a cheaper night tomorrow would postpone the device every evening, forever.
+        """
+        strategy = self.start(T0)
+        self.set_nodes_values(["car"], scheduled_durations=[HOUR])
+        night = {}
+        real_price = self.app.server.network.get_price
+        def price(attime=None, **kwargs):
+            # Tomorrow night is cheaper than tonight.
+            value = real_price(attime=attime, **kwargs)
+            return 0.05 if attime is not None and attime.day==11 and attime.hour>=22 else value
+        with patch.object(self.app.server.network, "get_price", price):
+            for hour, minute in ((18, 0), (21, 30), (22, 0), (22, 20)):
+                self.loop(now=datetime(2025, 4, 10, hour, minute, 30))
+                night[(hour, minute)] = self.ha.state("switch.car")
+        self.assertEqual(night[(22, 0)], "on", night)
+        self.assertEqual(strategy.plan.periods("car")[0][0], datetime(2025, 4, 10, 22, 0))
+
     def test_plan_is_known_and_recorded(self):
         """The plan is readable, and its execution is traced in the history."""
         strategy = self.start(T0)
