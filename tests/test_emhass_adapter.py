@@ -80,7 +80,7 @@ class TestEmhassAdapter(utils.TestStrategy):
                 # print("> ",timestamp.to_pydatetime(), " [",index,"] => ", val)
                 self.assertTrue(val is not None)
 
-    def xtest_set_deferrables(self):
+    def test_set_deferrables(self):
         """
         Test if we can use EmhassAdapter and change on live deferables
         """

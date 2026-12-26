@@ -3,10 +3,10 @@ revision = 5
 requires-python = ">=3.12, <3.14"
 resolution-markers = [
     "python_full_version >= '3.13' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version >= '3.13' and sys_platform == 'emscripten'",
-    "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version >= '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
@@ -532,7 +532,8 @@ wheels = [
 
 [[package]]
 name = "emhass"
-source = { editable = "src/openhems/emhass" }
+version = "0.21.0"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiofiles" },
     { name = "aiohttp" },
@@ -556,50 +557,10 @@ dependencies = [
     { name = "uvicorn" },
     { name = "websockets" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiofiles" },
-    { name = "aiohttp", specifier = ">=3.14.5" },
-    { name = "aioresponses", marker = "extra == 'test'" },
-    { name = "coverage", marker = "extra == 'test'" },
-    { name = "cvxpy", specifier = ">=1.6.0,<1.10.0" },
-    { name = "gunicorn", specifier = ">=23.0.0,!=24.1.0" },
-    { name = "h5py", specifier = ">=3.12.1" },
-    { name = "hatchling", marker = "extra == 'test'" },
-    { name = "highspy", specifier = ">=1.10.0" },
-    { name = "influxdb", specifier = ">=5.3.1" },
-    { name = "jinja2" },
-    { name = "myst-parser", marker = "extra == 'docs'" },
-    { name = "numpy", specifier = ">=2.0.0,<2.6.0" },
-    { name = "orjson" },
-    { name = "pandas", specifier = ">=2.2.0" },
-    { name = "plotly", specifier = ">=6.0.0" },
-    { name = "pvlib", specifier = ">=0.11.0" },
-    { name = "pydata-sphinx-theme", marker = "extra == 'docs'" },
-    { name = "pytest", marker = "extra == 'test'" },
-    { name = "pytz", specifier = ">=2024.2" },
-    { name = "pytz", marker = "extra == 'test'" },
-    { name = "pyyaml", specifier = ">=6.0.2" },
-    { name = "quart" },
-    { name = "ruff", marker = "extra == 'dev'" },
-    { name = "ruff", marker = "extra == 'test'" },
-    { name = "scipy", specifier = ">=1.15.0" },
-    { name = "skforecast", specifier = ">=0.28.0,<0.29.0" },
-    { name = "snakeviz", marker = "extra == 'test'" },
-    { name = "sphinx", marker = "extra == 'docs'" },
-    { name = "sphinx-design", marker = "extra == 'docs'" },
-    { name = "sphinx-llms-txt", marker = "extra == 'docs'" },
-    { name = "tabulate", marker = "extra == 'test'" },
-    { name = "time-machine", marker = "extra == 'test'" },
-    { name = "trustme", marker = "extra == 'test'", specifier = ">=1.2" },
-    { name = "uvicorn", specifier = "==0.30.6" },
-    { name = "websockets", specifier = ">=16.0" },
+sdist = { url = "https://files.pythonhosted.org/packages/30/c7/127d321507d2a1d0fa6c6932404e2229c2e6aed69f4fb7ed7698710765ce/emhass-0.21.0.tar.gz", hash = "sha256:990f7716816f20a47fe252b3f0b0d25a81c11dabe766b2f7b5988962508d9e43", size = 3047397, upload-time = "2026-12-20T21:28:12.19Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/eb/f9/6d8c845be30f4dfaa91fe04a9bc5a438d4198e62045379a0522eb3be9565/emhass-0.21.0-py3-none-any.whl", hash = "sha256:67606cb63ce7045f2cb0c53f366a43dd5527eb23e04201860173f81d5fe3710b", size = 3075108, upload-time = "2026-12-20T21:28:10.005Z" },
 ]
-provides-extras = ["dev", "docs", "test"]
-
-[package.metadata.requires-dev]
-dev = [{ name = "emhass", editable = "src/openhems/emhass" }]
 
 [[package]]
 name = "flask"
@@ -1365,7 +1326,7 @@ requires-dist = [
     { name = "astral" },
     { name = "beautifulsoup4" },
     { name = "cvxpy", specifier = ">=1.9.4" },
-    { name = "emhass", editable = "src/openhems/emhass" },
+    { name = "emhass" },
     { name = "gitpython" },
     { name = "h5py" },
     { name = "jsonschema", specifier = ">=4.26.0" },

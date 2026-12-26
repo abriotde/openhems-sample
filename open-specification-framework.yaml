@@ -16,7 +16,6 @@ targets:
       - main.build
       - .worktrees
       - __pycache__
-      - src/openhems/emhass   # vendored third-party EMHASS (git submodule), not specified here
     language: Python
     platforms: [linux]
     build: uv build

@@ -46,7 +46,7 @@ ENV PATH="/root/.local/bin:$PATH"
 # Copie des fichiers de dépendances
 COPY pyproject.toml uv.lock* /app/
 # EMHASS (git submodule) is a path dependency: its sources are needed to install requirements.
-COPY src/openhems/emhass /app/src/openhems/emhass
+# COPY src/openhems/emhass /app/src/openhems/emhass
 
 # Génération d'un requirements.txt à partir du lock file (ou pyproject.toml)
 RUN if [ -f uv.lock ]; then \

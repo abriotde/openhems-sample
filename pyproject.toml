@@ -87,7 +87,7 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.uv.sources]
-emhass = { path = "src/openhems/emhass", editable = true }
+# emhass = { path = "src/openhems/emhass", editable = true }
 
 [tool.pytest.ini_options]
 minversion = "6.0"
@@ -135,13 +135,6 @@ openhems = [
 		"modules/web/img/*",
 		"modules/web/css/*.css",
 		"modules/web/js/*.js",
-		"emhass/*.json",
-		"emhass/data/*.csv",
-		"emhass/data/*.pkl",
-		"emhass/data/*.pbz2",
-		"emhass/scripts/*.json",
-		"emhass/src/emhass/static/data/*.json",
-		"emhass/src/emhass/data/*.json",
 ]
 
 [dependency-groups]

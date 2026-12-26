@@ -33,7 +33,6 @@ cd openhems-sample
 uv sync
 ```
 
-`--recurse-submodules` is needed: [EMHASS](https://github.com/davidusb-geek/emhass) is a git submodule in `src/openhems/emhass`, and `uv sync` installs it from there.
 
 Run OpenHEMS with your own configuration:
 

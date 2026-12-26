@@ -59,4 +59,4 @@ Scheduling of devices with duration/timeout (→ L2 `scheduling`), strategy-base
 
 ## Implementation environment (C-001: language recorded here only)
 
-Target `python` (see `open-specification-framework.yaml`): Python ≥ 3.12 (venv currently 3.13), Linux; Streamlit ≥ 1.57 (web, custom v2 component with JavaScript), pandas, numpy, pyyaml, jinja2, jsonschema, requests, astral, pvlib, scikit-opt, SQLite (stdlib); EMHASS vendored in `src/openhems/emhass` (git submodule, excluded from the target). Build: setuptools (`pyproject.toml`); tests: pytest; docs: Sphinx/ReadTheDocs. Source: `src/openhems/`.
+Target `python` (see `open-specification-framework.yaml`): Python ≥ 3.12 (venv currently 3.13), Linux; Streamlit ≥ 1.57 (web, custom v2 component with JavaScript), pandas, numpy, pyyaml, jinja2, jsonschema, requests, astral, pvlib, scikit-opt, SQLite (stdlib); EMHASS vendored. Build: setuptools (`pyproject.toml`); tests: pytest; docs: Sphinx/ReadTheDocs. Source: `src/openhems/`.
