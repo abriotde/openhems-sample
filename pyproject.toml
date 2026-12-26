@@ -89,6 +89,9 @@ build-backend = "setuptools.build_meta"
 [tool.uv.sources]
 emhass = { path = "src/openhems/emhass", editable = true }
 
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
+
 [tool.pytest.ini_options]
 minversion = "6.0"
 addopts = "-ra -q"
