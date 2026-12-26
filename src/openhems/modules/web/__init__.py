@@ -4,5 +4,5 @@ HTTP web server to give UI to configure OpenHEMS server:
 * Switch on/offf VPN
 """
 
-from .web_streamlit import OpenhemsHTTPServer
 from .Dashboard import OpenHEMSContext
+from .web_streamlit import OpenhemsHTTPServer
