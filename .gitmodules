@@ -1,3 +1,0 @@
-[submodule "lib/emhass"]
-	path = src/openhems/emhass
-	url = https://github.com/davidusb-geek/emhass.git

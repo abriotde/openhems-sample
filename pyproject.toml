@@ -41,7 +41,7 @@ dependencies = [
 	'numpy',
 	'plotly',
 	'scikit-learn',
-	'skforecast>=0.19.1,<0.23', # Upper bound required by EMHASS
+	'skforecast', # Upper bound required by EMHASS
 	'pvlib',
 	'beautifulsoup4',
 	'protobuf',
@@ -88,9 +88,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.uv.sources]
 emhass = { path = "src/openhems/emhass", editable = true }
-
-[tool.uv]
-environments = ["sys_platform == 'linux'"]
 
 [tool.pytest.ini_options]
 minversion = "6.0"
