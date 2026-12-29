@@ -202,6 +202,28 @@ class OpenHEMSServer:
 					"source": strategy.strategy_id, "reason": ""})
 		return timeline
 
+	def get_plan_bounds(self):
+		"""
+		When the planned devices are expected to start and to finish (There can be pauses
+		 between), for the programming page. Never raise.
+		:return: {device: {"start": ISO date, "end": ISO date, "running": bool}}.
+		 "running" is True if the plan wants the device on now.
+		"""
+		now = self.get_time()
+		bounds = {}
+		try:
+			for period in self._plan_timeline(now):
+				bound = bounds.setdefault(period["device"],
+					{"start": period["start"], "end": period["end"]})
+				bound["start"] = min(bound["start"], period["start"])
+				bound["end"] = max(bound["end"], period["end"])
+		except RECOVERABLE_ERRORS as e:
+			self.logger.error("Fail to get plan bounds : %s", e)
+			return {}
+		for bound in bounds.values():
+			bound["running"] = bound["start"] <= now.isoformat()
+		return bounds
+
 	def get_timeline(self, hours_back=24):
 		"""
 		Return the past (switch events) and futur (plans) periods of devices activity,

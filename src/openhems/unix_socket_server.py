@@ -101,7 +101,7 @@ class UnixSocketServer:
 		self.logger.debug("UnixSocketServer._get_response(%s) ", request)
 		response = None
 		if action == UnixSocketAction.GET_SCHEDULE.value:
-			response = self.schedule
+			response = self._get_schedule()
 		elif action == UnixSocketAction.UPDATE_SCHEDULE.value:
 			self._update_schedule(request)
 			return b'{"status":"ok"}'
@@ -115,6 +115,23 @@ class UnixSocketServer:
 		else:
 			return b""
 		return json.dumps(response, default=json_default).encode('utf-8')
+
+	def _get_schedule(self) -> dict:
+		"""
+		The schedules, with for the planned ones : "plan_start", "plan_end" (ISO dates)
+		 and "plan_running".
+		"""
+		server = getattr(self.home_state_updater, "server", None)
+		bounds = server.get_plan_bounds() if server is not None else {}
+		schedules = {}
+		for node_id, schedule in self.schedule.items():
+			data = schedule.__json__()
+			bound = bounds.get(node_id)
+			if bound is not None and data["duration"]>0:
+				data |= {"plan_start": bound["start"], "plan_end": bound["end"],
+					"plan_running": bound["running"]}
+			schedules[node_id] = data
+		return schedules
 
 	def _update_schedule(self, request):
 		"""

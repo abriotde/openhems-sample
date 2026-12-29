@@ -25,6 +25,18 @@ export default function({ parentElement, setTriggerValue, data}) {
     else if (is("energy")) status = `${t.remaining} ${node.energy} kWh`;
     else if (is("cycle")) status = t.cycle_running;
     else if (is("cheapest")) status = t.cheapest_running;
+    // When the plan expects the device to run. With pauses, the end can be much later than
+    // start + remaining time.
+    const toClock = (iso) => {
+        const date = new Date(iso);
+        const clock = date.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+        return date.toDateString() == new Date().toDateString() ? clock
+            : `${date.toLocaleDateString([], {weekday: "short"})} ${clock}`;
+    };
+    if (status && node.plan_start) {
+        status += `<div>${node.plan_running ? t.running : `${t.start_about} ${toClock(node.plan_start)}`}</div>`
+            + `<div>${t.end_about} ${toClock(node.plan_end)}</div>`;
+    }
 
     const duration = (is("duration") || is("cycle")) ? node.duration : 7200;
     const energy = is("energy") ? node.energy : 5;

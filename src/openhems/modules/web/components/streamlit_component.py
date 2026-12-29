@@ -60,6 +60,9 @@ TRANSLATIONS = {
     "hint_cheapest": "L'appareil fonctionne à chaque fois que l'électricité est au prix le plus "
         "bas ou qu'il y a du surplus solaire, jusqu'à ce que vous l'arrêtiez.",
     "remaining": "Reste",
+    "running": "En cours",
+    "start_about": "Début vers",
+    "end_about": "Fin vers",
     "cycle_running": "Cycle programmé",
     "cheapest_running": "Heures les moins chères",
     "apply": "Programmer",

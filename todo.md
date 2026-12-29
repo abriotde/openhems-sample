@@ -72,7 +72,6 @@ Good "first issue" and "help wanted" labels.
 
 ### IHM
 
-* YAML typo: a syntax error in the editor crashes the page, because only schema errors are caught (02_Configuration.py:703).
 * Off-peak strategy: it is never offered, because contract is a dictionary but is compared with names (line 231).
 * Timeline page: it only finds timeline_data.json if the server is started from src/.
 
